@@ -15,7 +15,7 @@
     "format": "biome format --write .",
     "clean": "turbo run clean",
     "package:extension": "turbo run package:extension",
-    "validate:architecture": "echo 'Architecture validation — to be implemented'"
+    "validate:architecture": "python scripts/architecture.py"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",

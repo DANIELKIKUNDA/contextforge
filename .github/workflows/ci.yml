@@ -107,3 +107,51 @@ jobs:
             artifacts/release/contextforge-1.0.0-rc.1.vsix
             artifacts/release/contextforge-1.0.0-rc.1.vsix.sha256
           retention-days: 90
+
+  architecture:
+    name: DevDoctor architecture
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: DANIELKIKUNDA/DevDoctor
+          ref: 0c87cb877bc39240f783290f4ab0568be47e33f9
+          path: doctor
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build fixed verifier
+        run: |
+          cd doctor
+          go build -trimpath -o "$RUNNER_TEMP/devdoctor" ./cmd/devdoctor
+          npm install --prefix "$RUNNER_TEMP/ts" --ignore-scripts --no-audit --no-fund typescript@5.8.3
+      - name: Verify actual project and exercise a forbidden import on a disposable clone
+        run: |
+          export DEVDOCTOR_BIN="$RUNNER_TEMP/devdoctor"
+          export DEVDOCTOR_TYPESCRIPT_MODULE="$RUNNER_TEMP/ts/node_modules/typescript/lib/typescript.js"
+          python3 project/scripts/architecture.py --output "$RUNNER_TEMP/reprise.md"
+          git clone -q --no-hardlinks project probe
+          echo "import 'vscode';" > probe/packages/core/src/injected.ts
+          status=0
+          python3 probe/scripts/architecture.py --output "$RUNNER_TEMP/refus.md" || status=$?
+          test "$status" = 10
+          grep -q ARCH_IMPORT_FORBIDDEN "$RUNNER_TEMP/refus.md"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: architecture-reports
+          path: |
+            ${{ runner.temp }}/reprise.md
+            ${{ runner.temp }}/refus.md
+          if-no-files-found: warn

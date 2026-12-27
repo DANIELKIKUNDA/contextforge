@@ -16,7 +16,12 @@ export class ReadmeGenerator {
     lines.push(`**Generated** : ${manifest.generatedAt}`);
     lines.push('');
     if (manifest.snapshotSha256) {
-      lines.push('## Reprise du projet', '', `Empreinte du contexte : ${manifest.snapshotSha256}`, '');
+      lines.push(
+        '## Reprise du projet',
+        '',
+        `Empreinte du contexte : ${manifest.snapshotSha256}`,
+        '',
+      );
       const decisions = manifest.includedFiles.filter((path) =>
         /(^|\/)(AGENTS\.md|CLAUDE\.md|docs\/(adr|decisions)\/.+\.md)$/i.test(path),
       );

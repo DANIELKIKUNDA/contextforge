@@ -1,0 +1,27 @@
+version: 1
+require_coverage: true
+recursive_patterns: true
+typescript_ast: true
+coverage_scope: ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts"]
+groups:
+  core:
+    paths: ["packages/core/src/**"]
+  contracts:
+    paths: ["packages/contracts/src/**"]
+  adapters:
+    paths: ["apps/*/src/**"]
+  services:
+    paths: ["packages/packer/src/**", "packages/generators/src/**", "packages/configuration/src/**", "packages/scanner/src/**", "packages/security/src/**", "packages/sizing/src/**", "packages/profiles/src/**", "packages/shared/src/**"]
+rules:
+  core:
+    deny_reachable: ["adapters", "services"]
+    deny_imports: ["vscode", "node:fs", "fs", "@contextforge/generators", "@contextforge/packer", "@contextforge/scanner", "@contextforge/security", "@contextforge/sizing", "@contextforge/configuration", "@contextforge/profiles"]
+    deny_cycles: true
+    deny_typescript_http: true
+  contracts:
+    deny_reachable: ["core", "adapters", "services"]
+    deny_imports: ["vscode", "@contextforge/core"]
+    deny_cycles: true
+  services:
+    deny_reachable: ["adapters"]
+    deny_imports: ["vscode"]

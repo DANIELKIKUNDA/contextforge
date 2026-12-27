@@ -3,7 +3,10 @@ import { ProfileIdValues } from '../enums/profile-id.js';
 import { SecuritySeverityValues } from '../enums/security-severity.js';
 
 export const ContextPackManifestSchema = z.object({
-  snapshotSha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  snapshotSha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
   schemaVersion: z.string(),
   contextForgeVersion: z.string(),
   packId: z.string().min(1),

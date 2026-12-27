@@ -1,12 +1,14 @@
 import type { ProfileId } from '../enums/profile-id.js';
 import type { Objective } from '../value-objects/objective.js';
 import type { FileDecision } from './file-decision.js';
+import type { PackVolume } from './pack-volume.js';
 import type { ProjectDescriptor } from './project-descriptor.js';
 
 /**
  * Full scan preview result — no files are written at this stage.
  */
 export interface ContextPackPreview {
+  readonly plannedVolumes?: readonly PackVolume[];
   readonly previewId: string;
   readonly requestFingerprint: string;
   readonly project: ProjectDescriptor;

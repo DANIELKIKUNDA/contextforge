@@ -6,7 +6,7 @@ ContextForge V1 est une extension VS Code construite autour d'un moteur indépen
 
 ## Statut
 
-🚧 Phase 0 — Initialisation du monorepo
+Branche de travail après la phase 11. Les aperçus contrôlent désormais le contenu et le budget de chaque volume. Voir [ADR 003](docs/decisions/adr-003-preview-evidence.md).
 
 ## Prérequis
 

@@ -2,6 +2,7 @@ import type { ProfileId } from '../enums/profile-id.js';
 import type { SecuritySeverity } from '../enums/security-severity.js';
 
 export interface ContextPackManifest {
+  readonly snapshotSha256?: string;
   readonly schemaVersion: string;
   readonly contextForgeVersion: string;
   readonly packId: string;

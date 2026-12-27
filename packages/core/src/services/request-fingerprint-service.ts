@@ -7,6 +7,35 @@ import type { ProfileId } from '@contextforge/contracts';
  * Il est utilisé pour détecter les changements entre deux previews.
  */
 export class RequestFingerprintService {
+  snapshot(
+    input: {
+      projectRoot: string;
+      objective: string;
+      profile: ProfileId;
+      selectedPaths: readonly string[];
+      tokenLimit: number;
+      customExcludes?: readonly string[];
+      customIncludes?: readonly string[];
+    },
+    contents: ReadonlyMap<string, string>,
+  ): string {
+    const hash = createHash('sha256');
+    const request = [
+      input.projectRoot,
+      input.objective,
+      input.profile,
+      [...input.selectedPaths].sort(),
+      input.tokenLimit,
+      [...(input.customExcludes ?? [])].sort(),
+      [...(input.customIncludes ?? [])].sort(),
+    ];
+    hash.update(JSON.stringify(request));
+    for (const path of [...contents.keys()].sort()) {
+      hash.update(JSON.stringify([path, contents.get(path)]));
+    }
+    return hash.digest('hex');
+  }
+
   /**
    * Calcule un fingerprint SHA-256 à partir des informations pertinentes
    * de la demande de preview. Le fingerprint ne dépend pas de l'ordre

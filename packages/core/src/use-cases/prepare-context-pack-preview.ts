@@ -5,6 +5,7 @@ import type {
   FileDecision,
   IncludedFileDecision,
   OversizedFileDecision,
+  PackVolume,
   ProfileId,
   ReasonCode,
   SecurityFinding,
@@ -56,7 +57,7 @@ interface PipelineContext {
   decisions: FileDecision[];
   estimatedTokens: number;
   estimatedBytes: number;
-  estimatedVolumes: number;
+  volumes: PackVolume[];
   warnings: string[];
 }
 
@@ -89,6 +90,9 @@ export class PrepareContextPackPreview {
 
     // 1. validation
     this.step(ctx, 1, 'validation');
+    if (!Number.isSafeInteger(input.tokenLimit) || input.tokenLimit < 1) {
+      throw new Error('Budget de contexte invalide');
+    }
 
     // 2. configuration
     this.step(ctx, 2, 'configuration');
@@ -187,7 +191,7 @@ export class PrepareContextPackPreview {
       decisions: [],
       estimatedTokens: 0,
       estimatedBytes: 0,
-      estimatedVolumes: 0,
+      volumes: [],
       warnings: [],
     };
   }
@@ -246,7 +250,9 @@ export class PrepareContextPackPreview {
   }
 
   private async readFiles(ctx: PipelineContext): Promise<void> {
+    const skipped = new Set(ctx.decisions.map((d) => (d.status === 'failed' ? '' : d.file.id)));
     for (const file of ctx.candidates) {
+      if (skipped.has(file.id)) continue;
       this.checkCancelled();
       try {
         const res = await this.fileContentReader.read(file, {
@@ -270,7 +276,7 @@ export class PrepareContextPackPreview {
         const findings = await this.securityScanner.scan(srcFile, content);
         if (findings.length > 0) ctx.contentFindings.set(path, findings);
       } catch {
-        // ignoré
+        throw new Error('Analyse du contenu incomplète. Refaire la prévisualisation.');
       }
     }
   }
@@ -303,7 +309,7 @@ export class PrepareContextPackPreview {
       }
 
       const findings = ctx.contentFindings.get(rp);
-      if (findings && findings.length > 0 && ctx.config.blockSensitiveFiles) {
+      if (findings && findings.length > 0) {
         ctx.decisions.push({
           status: 'blocked',
           file,
@@ -329,31 +335,58 @@ export class PrepareContextPackPreview {
   }
 
   private computeSizing(ctx: PipelineContext): void {
-    let tokens = 0;
-    let bytes = 0;
-    for (const d of ctx.decisions) {
-      if (d.status === 'included') {
-        const content = ctx.readResults.get(d.file.relativePath as string) ?? '';
-        tokens += Math.ceil(content.length / 4);
-        bytes += d.file.sizeInBytes;
+    ctx.decisions = ctx.decisions.map((d): FileDecision => {
+      if (d.status !== 'included') return d;
+      const content = ctx.readResults.get(d.file.relativePath);
+      if (content === undefined) throw new Error('Contenu absent');
+      const metrics = this.sizingPort.estimateFile(content);
+      // Reserve a heading and Markdown fences, even for a single-file volume.
+      const margin = Math.ceil((d.file.relativePath.length + 112) / 4);
+      const tokens = Math.max(metrics.estimatedTokens, Math.ceil(content.length / 4)) + margin;
+      if (tokens > ctx.input.tokenLimit) {
+        return {
+          status: 'oversized',
+          file: d.file,
+          estimatedTokens: tokens,
+          configuredLimit: ctx.input.tokenLimit,
+          recommendation: 'Découper le fichier ou augmenter le budget de contexte.',
+        };
       }
-    }
-    ctx.estimatedTokens = tokens;
-    ctx.estimatedBytes = bytes;
+      ctx.estimatedTokens += tokens;
+      ctx.estimatedBytes += metrics.bytes;
+      return { ...d, estimatedTokens: tokens };
+    });
   }
 
   private simulatePacking(ctx: PipelineContext): void {
-    const count = ctx.decisions.filter((d) => d.status === 'included').length;
-    ctx.estimatedVolumes =
-      count === 0 ? 0 : Math.max(1, Math.ceil(ctx.estimatedTokens / ctx.input.tokenLimit));
+    const files = ctx.decisions
+      .filter((d): d is IncludedFileDecision => d.status === 'included')
+      .map((d) => ({
+        file: d.file,
+        metrics: {
+          bytes: d.file.sizeInBytes,
+          characters: ctx.readResults.get(d.file.relativePath)?.length ?? 0,
+          lines: d.file.lineCount ?? 0,
+          estimatedTokens: d.estimatedTokens,
+        },
+      }));
+    const plan = this.packingPort.pack(files, ctx.input.tokenLimit, ctx.profileId);
+    ctx.volumes = plan.volumes.map((v, index) => ({
+      ...v,
+      index,
+      outputFileName: `context-${String(index + 1).padStart(2, '0')}.md`,
+      heading: `Volume ${index + 1}`,
+    }));
   }
 
   private buildPreview(ctx: PipelineContext): ContextPackPreview {
-    const fingerprint = this.fingerprintService.compute(
-      ctx.input.objective,
-      ctx.profileId,
-      ctx.input.selectedPaths,
-    );
+    const contents = new Map<string, string>();
+    for (const d of ctx.decisions) {
+      if (d.status === 'included') {
+        contents.set(d.file.relativePath, ctx.readResults.get(d.file.relativePath) ?? '');
+      }
+    }
+    const fingerprint = this.fingerprintService.snapshot(ctx.input, contents);
 
     let included = 0;
     let excluded = 0;
@@ -404,7 +437,8 @@ export class PrepareContextPackPreview {
       failedCount: failed,
       estimatedTokens: ctx.estimatedTokens,
       estimatedBytes: ctx.estimatedBytes,
-      estimatedVolumes: ctx.estimatedVolumes,
+      estimatedVolumes: ctx.volumes.length,
+      plannedVolumes: ctx.volumes,
       warnings: ctx.warnings,
       requiresConfirmation: ctx.config.previewBeforeGenerate,
       createdAt: new Date().toISOString(),

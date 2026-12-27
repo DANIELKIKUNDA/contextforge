@@ -5,7 +5,7 @@ permissions:
 
 on:
   push:
-    branches: [main, feat/phase-10-vscode-extension, feat/phase-11-release]
+    branches: [main, feat/phase-10-vscode-extension, feat/phase-11-release, feat/architecture-evidence-v1]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -37,6 +37,9 @@ jobs:
 
       - name: Build packages (dependency order)
         run: pnpm build
+
+      - name: Preview and generation contract
+        run: python3 scripts/preview-contract.py
 
       - name: TypeScript typecheck
         run: pnpm typecheck

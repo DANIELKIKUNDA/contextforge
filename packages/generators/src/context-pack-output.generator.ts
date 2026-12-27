@@ -31,10 +31,11 @@ export class ContextPackOutputGenerator {
     for (const volume of input.volumes) {
       const fileIds = new Set(volume.fileIds);
       const volumeFiles = included.filter((decision) => fileIds.has(decision.file.id));
-      files.set(
-        volume.outputFileName,
-        this.volumeGenerator.generate(volumeFiles, volume.index + 1, input.contents),
-      );
+      const markdown = this.volumeGenerator.generate(volumeFiles, volume.index + 1, input.contents);
+      if (Math.ceil(markdown.length / 4) > input.manifest.limits.tokenLimit) {
+        throw new Error('Le volume Markdown dépasse le budget de contexte');
+      }
+      files.set(volume.outputFileName, markdown);
     }
 
     files.set('manifest.json', `${JSON.stringify(input.manifest, null, 2)}\n`);

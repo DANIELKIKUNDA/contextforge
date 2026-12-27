@@ -35,16 +35,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Prepare style corrections
-        run: |
-          pnpm exec biome check --write --unsafe apps/cli/src/memory.ts packages/core/src/project-memory.ts packages/scanner/src/node-memory.ts apps/vscode-extension/src/commands/memory.ts
-          git diff > "$RUNNER_TEMP/format.patch"
-          git restore -- apps/cli/src/memory.ts packages/core/src/project-memory.ts packages/scanner/src/node-memory.ts apps/vscode-extension/src/commands/memory.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: formatting
-          path: ${{ runner.temp }}/format.patch
-          retention-days: 1
       - name: Build packages (dependency order)
         run: pnpm build
 

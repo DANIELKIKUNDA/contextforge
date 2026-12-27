@@ -30,9 +30,7 @@ async function main() {
   const port = new NodeMemory(values.root);
   if (action === 'save') {
     const result = await saveMemory(port, new SecurityScanner(), values);
-    console.log(
-      'Étape ' + result.number + ' enregistrée · ' + result.tracked + ' fichiers suivis.',
-    );
+    console.log(`Étape ${result.number} enregistrée · ${result.tracked} fichiers suivis.`);
     return;
   }
   const result = await resumeMemory(port, action === 'history');

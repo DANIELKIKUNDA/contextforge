@@ -25,6 +25,10 @@ with TemporaryDirectory() as temp:
     (root/'omit/test.ts').write_text('excluded')
     db = root/'.contextforge/memory-v1.json'
     args=['--task','Finance','--done','Lecture','--next','Tester le solde']
+    empty = Path(temp)/'vide'
+    empty.mkdir()
+    call(empty,'save',*args,code=14)
+    assert not (empty/'.contextforge').exists()
     assert 'Aucune étape' in call(root,'resume',code=14)
     call(root,'save',*args,'--checks','token=EXEMPLE_NON_VALIDE',code=14)
     call(root,'save',code=14)

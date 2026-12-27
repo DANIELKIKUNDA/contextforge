@@ -18,7 +18,7 @@ async function collect(): Promise<MemoryNote | undefined> {
   let i = 0;
   for (const [key, prompt] of prompts) {
     const value = await window.showInputBox({
-      title: 'ContextForge · Étape locale ' + ++i + '/6 · Sans données sensibles',
+      title: `ContextForge · Étape locale ${++i}/6 · Sans données sensibles`,
       prompt,
       ignoreFocusOut: true,
       validateInput: (s) =>
@@ -61,7 +61,7 @@ async function run(action: string) {
     if (!ok) return;
     const result = await saveMemory(port, new SecurityScanner(), note);
     window.showInformationMessage(
-      'Étape ' + result.number + ' enregistrée · ' + result.tracked + ' fichiers suivis.',
+      `Étape ${result.number} enregistrée · ${result.tracked} fichiers suivis.`,
     );
     return;
   }
@@ -76,7 +76,7 @@ async function run(action: string) {
 export function registerMemory(context: ExtensionContext) {
   for (const action of ['saveMemory', 'resumeMemory', 'memoryHistory']) {
     context.subscriptions.push(
-      commands.registerCommand('contextForge.' + action, async () => {
+      commands.registerCommand(`contextForge.${action}`, async () => {
         try {
           await run(action);
         } catch (error) {

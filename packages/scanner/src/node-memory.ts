@@ -56,7 +56,7 @@ export class NodeMemory implements MemoryPort {
     await mkdir(this.dir, { recursive: true, mode: 0o700 });
     await inspect(this.dir);
     const lock = join(this.dir, 'memory-v1.lock');
-    const tmp = join(this.dir, randomUUID() + '.tmp');
+    const tmp = join(this.dir, `${randomUUID()}.tmp`);
     const guard = await open(lock, 'wx', 0o600);
     try {
       if ((await this.read()) !== before)
@@ -95,8 +95,8 @@ export class NodeMemory implements MemoryPort {
           privateName.test(item.name)
         )
           continue;
-        const rel = dir ? dir + '/' + item.name : item.name;
-        const key = item.isDirectory() ? rel + '/' : rel;
+        const rel = dir ? `${dir}/${item.name}` : item.name;
+        const key = item.isDirectory() ? `${rel}/` : rel;
         if (git?.ignores(key) || cf?.ignores(key)) continue;
         if (item.isDirectory()) {
           await walk(rel);

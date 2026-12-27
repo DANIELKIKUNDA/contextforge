@@ -11,3 +11,4 @@ export { detectEncoding } from './encoding-detector.js';
 export type { EncodingResult } from './encoding-detector.js';
 export { NodeFileDiscoveryAdapter } from './node-file-discovery.adapter.js';
 export { NodeFileContentReaderAdapter } from './node-file-content-reader.adapter.js';
+export { NodeMemory } from './node-memory.js';

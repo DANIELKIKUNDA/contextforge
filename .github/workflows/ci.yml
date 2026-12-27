@@ -35,8 +35,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Prepare formatting suggestions on a disposable checkout
+        run: |
+          pnpm exec biome check --write apps/cli/src/memory.ts packages/core/src/project-memory.ts packages/scanner/src/node-memory.ts apps/vscode-extension/src/commands/memory.ts || true
+          git diff > "$RUNNER_TEMP/format.patch"
+          git restore -- apps/cli/src/memory.ts packages/core/src/project-memory.ts packages/scanner/src/node-memory.ts apps/vscode-extension/src/commands/memory.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formatting
+          path: ${{ runner.temp }}/format.patch
+          retention-days: 1
       - name: Build packages (dependency order)
         run: pnpm build
+
+      - name: Bundle and verify offline memory CLI
+        run: |
+          pnpm --dir apps/vscode-extension exec esbuild ../cli/src/memory.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../cli/dist/memoire.cjs
+          python3 scripts/memory-contract.py
 
       - name: Preview and generation contract
         run: python3 scripts/preview-contract.py
@@ -81,6 +96,11 @@ jobs:
       - name: Build packages
         run: pnpm build
 
+      - name: Bundle and verify offline memory CLI
+        run: |
+          pnpm --dir apps/vscode-extension exec esbuild ../cli/src/memory.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../cli/dist/memoire.cjs
+          python3 scripts/memory-contract.py
+
       - name: Package VSIX
         run: pnpm package
         working-directory: apps/vscode-extension
@@ -88,12 +108,13 @@ jobs:
       - name: Compute SHA-256
         working-directory: artifacts/release
         run: |
-          sha256sum contextforge-1.0.0-rc.2.vsix > contextforge-1.0.0-rc.2.vsix.sha256
-          cat contextforge-1.0.0-rc.2.vsix.sha256
+          cp ../../apps/cli/dist/memoire.cjs .
+          sha256sum contextforge-1.0.0-rc.3.vsix > contextforge-1.0.0-rc.3.vsix.sha256
+          cat contextforge-1.0.0-rc.3.vsix.sha256
 
       - name: Verify SHA-256
         working-directory: artifacts/release
-        run: sha256sum --check contextforge-1.0.0-rc.2.vsix.sha256
+        run: sha256sum --check contextforge-1.0.0-rc.3.vsix.sha256
 
       - name: List package contents
         run: pnpm package:ls
@@ -102,10 +123,11 @@ jobs:
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@v4
         with:
-          name: contextforge-1.0.0-rc.2
+          name: contextforge-1.0.0-rc.3
           path: |
-            artifacts/release/contextforge-1.0.0-rc.2.vsix
-            artifacts/release/contextforge-1.0.0-rc.2.vsix.sha256
+            artifacts/release/memoire.cjs
+            artifacts/release/contextforge-1.0.0-rc.3.vsix
+            artifacts/release/contextforge-1.0.0-rc.3.vsix.sha256
           retention-days: 90
 
   architecture:

@@ -134,7 +134,7 @@ export class GenerateContextPack {
     return {
       schemaVersion: '1.0.0',
       snapshotSha256: input.requestFingerprint,
-      contextForgeVersion: '1.0.0-rc.2',
+      contextForgeVersion: '1.0.0-rc.3',
       packId: '',
       name: `ContextPack-${projectName}`,
       objective: input.objective,

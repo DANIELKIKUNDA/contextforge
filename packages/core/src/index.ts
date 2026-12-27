@@ -83,3 +83,5 @@ export type { PreparePreviewInput } from './use-cases/prepare-context-pack-previ
 export { GenerateContextPack } from './use-cases/generate-context-pack.js';
 export { CancelContextPackGeneration } from './use-cases/cancel-context-pack-generation.js';
 export { OpenLastContextPack } from './use-cases/open-last-context-pack.js';
+export type { MemoryNote, MemoryPort } from './project-memory.js';
+export { saveMemory, resumeMemory } from './project-memory.js';

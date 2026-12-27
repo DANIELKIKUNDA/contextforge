@@ -12,11 +12,13 @@ BASE = '67bd4b217cc61e49c34abc5e78c3374b872bf0fa'
 PIN = '82b725801b4d41289fa727ff1fcfefa7885a24abf7f316ca54e1fa749e88d2f9'
 ROOT = Path(__file__).resolve().parents[1]
 DECISION_PINS = {
+    'ADR-004': 'a6c571449f3c4479c6fb5f153b6883d4d278bf2c005c7d5983040ef918edc70b',
     'ADR-001': '10a3e811ea4b68f42e5873f106044523b30d39e1f0151d1f740cb125f9e2e959',
     'ADR-002': 'be16dcc755f93e1438b7a8ee60b706e995682561644e04a5ef69d89981c1e03f',
     'ADR-003': 'da34a5e0dd0ac8dca8caac95850f2620d5d9826d1d1af83d6fa31c8fb92a7536',
 }
 DECISIONS = (
+    ('ADR-004', 'adr-004-project-memory.md', 'Séparer notes locales et observations vérifiables.'),
     ('ADR-001', 'adr-001-correct-packing-port-data-flow.md', 'Préserver les métriques du port de répartition.'),
     ('ADR-002', 'adr-002-context-pack-writer-payload.md', 'Transmettre au writer les contenus acceptés.'),
     ('ADR-003', 'adr-003-preview-evidence.md', 'Relier le contenu transmis à l’aperçu confirmé.'),

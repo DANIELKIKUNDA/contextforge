@@ -1,6 +1,7 @@
 import type { ExtensionContext } from 'vscode';
 import { window } from 'vscode';
 import { registerGenerateContextPackCommand } from './commands/generate-context-pack.command.js';
+import { registerMemory } from './commands/memory.js';
 import { registerOpenLastContextPackCommand } from './commands/open-last-context-pack.command.js';
 import { registerPreviewContextPackCommand } from './commands/preview-context-pack.command.js';
 import { registerValidateConfigurationCommand } from './commands/validate-configuration.command.js';
@@ -19,17 +20,18 @@ import { createCompositionRoot } from './composition-root.js';
 
 /**
  * Appelé par VS Code lors de l'activation de l'extension.
- * Enregistre les quatre commandes et construit le graphe de dépendances.
+ * Enregistre les sept commandes et construit le graphe de dépendances.
  */
 export async function activate(context: ExtensionContext): Promise<void> {
   try {
     const root = await createCompositionRoot(context);
 
-    // Enregistrement des quatre commandes obligatoires
+    // Enregistrement des sept commandes obligatoires
     registerGenerateContextPackCommand(root.wizard);
     registerPreviewContextPackCommand(root.preparePreview);
     registerValidateConfigurationCommand(root.configurationPort);
     registerOpenLastContextPackCommand(root.lastPackRegistry);
+    registerMemory(context);
 
     window.showInformationMessage('ContextForge est prêt.');
   } catch (err) {

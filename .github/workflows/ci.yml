@@ -35,16 +35,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Prepare style corrections
-        run: |
-          pnpm exec biome check --write --unsafe packages/core/src/guard.ts packages/scanner/src/node-guard.ts apps/cli/src/memory.ts apps/vscode-extension/src/commands/memory.ts packages/core/src/project-memory.ts || true
-          git diff > "$RUNNER_TEMP/format.patch"
-          git restore -- packages/core/src/guard.ts packages/scanner/src/node-guard.ts apps/cli/src/memory.ts apps/vscode-extension/src/commands/memory.ts packages/core/src/project-memory.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: formatting
-          path: ${{ runner.temp }}/format.patch
-          retention-days: 1
       - name: Build packages (dependency order)
         run: pnpm build
 
@@ -208,6 +198,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: DANIELKIKUNDA/DevDoctor
+          ref: 0c87cb877bc39240f783290f4ab0568be47e33f9
+          path: doctor
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -217,3 +218,12 @@ jobs:
           path: portable
       - name: Test the packaged CLI in separate Windows processes
         run: python -X utf8 scripts/memory-contract.py portable/memoire.cjs
+      - name: Verify the packaged guard against a clean Windows clone
+        run: |
+          Push-Location doctor
+          go build -trimpath -o "$env:RUNNER_TEMP/devdoctor.exe" ./cmd/devdoctor
+          Pop-Location
+          npm install --prefix "$env:RUNNER_TEMP/ts" --ignore-scripts --no-audit --no-fund typescript@5.8.3
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/providers"
+          Copy-Item "$env:RUNNER_TEMP/ts/node_modules/typescript/lib/typescript.js" "$env:RUNNER_TEMP/providers/"
+          python -X utf8 scripts/guard-contract.py portable/memoire.cjs "$env:RUNNER_TEMP/devdoctor.exe" "$env:RUNNER_TEMP/guard"

@@ -20,6 +20,9 @@ with TemporaryDirectory() as temp:
     source.write_text('const amount=123;')
     adr.write_text('Version A')
     (root/'.env').write_text('ignored')
+    (root/'secrets.json').write_text('ignored')
+    (root/'secret-local.ts').write_text('ignored')
+    (root/'secret-masking.test.ts').write_text('export const example = 1')
     (root/'.gitignore').write_text('omit/\n.contextforge/\n')
     (root/'omit').mkdir()
     (root/'omit/test.ts').write_text('excluded')
@@ -35,7 +38,8 @@ with TemporaryDirectory() as temp:
     assert not db.exists()
     call(root,'save',*args,'--decision','Domaine isolé','--checks','non exécutés')
     raw=db.read_bytes()
-    for excluded in (b'amount',b'Version A',b'omit/test',b'.env',str(root).encode()):
+    assert b'secret-masking.test.ts' in raw
+    for excluded in (b'secrets.json',b'secret-local.ts',b'amount',b'Version A',b'omit/test',b'.env',str(root).encode()):
         assert excluded not in raw
     (root/'omit/test.ts').unlink()
     assert 'Tester le solde' in call(root,'resume')

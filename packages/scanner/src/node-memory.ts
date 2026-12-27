@@ -10,7 +10,7 @@ const maxJournal = 8 * 1024 * 1024;
 const tracked =
   /\.(?:[cm]?[jt]sx?|vue|svelte|py|java|kt|cs|csproj|go|rs|dart|php|swift|rb|c|cpp|h|sql|mdx?|ya?ml|toml|jsonc?|html|css|scss|xml|sh|ps1)$|(^|\/)(Dockerfile|Makefile|\.gitignore|\.contextforgeignore)$/i;
 const privateName =
-  /^(\.env($|\.)|\.venv$|venv$|__pycache__$|\.ssh$|\.aws$|\.idea$|\.vscode-test$|credentials[.-]|secrets?[.-]|service.account[.-])/i;
+  /^(\.env($|\.)|\.venv$|venv$|__pycache__$|\.ssh$|\.aws$|\.idea$|\.vscode-test$|credentials[.-]|secrets?(?!-[\w.-]+\.(?:test|spec)\.[jt]sx?$)[.-]|service.account[.-])/i;
 
 async function inspect(path: string) {
   try {

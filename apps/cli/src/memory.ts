@@ -12,7 +12,7 @@ async function main() {
       doctor: option,
       profile: option,
       expect: option,
-      json: {type:'boolean',default:false},
+      json: { type: 'boolean', default: false },
       task: option,
       done: option,
       next: option,
@@ -24,7 +24,7 @@ async function main() {
   const [action] = positionals;
   if (
     positionals.length !== 1 ||
-    !['save', 'resume', 'history','guard'].includes(action ?? '') ||
+    !['save', 'resume', 'history', 'guard'].includes(action ?? '') ||
     !values.root.trim()
   ) {
     throw new Error(
@@ -32,13 +32,18 @@ async function main() {
     );
   }
   const port = new NodeMemory(values.root);
-  if (action==='guard'){
-    const result=await guard(port,new NodeGuard(values.root,values.doctor,values.profile),values.expect);
-    process.stdout.write(values.json?JSON.stringify(result.report)+'\n':result.markdown);
-    process.exitCode=result.report.exit;
+  if (action === 'guard') {
+    const result = await guard(
+      port,
+      new NodeGuard(values.root, values.doctor, values.profile),
+      values.expect,
+    );
+    process.stdout.write(values.json ? `${JSON.stringify(result.report)}\n` : result.markdown);
+    process.exitCode = result.report.exit;
     return;
   }
-  if (values.json || values.profile || values.expect || values.doctor) throw new Error('Options réservées à guard.');
+  if (values.json || values.profile || values.expect || values.doctor)
+    throw new Error('Options réservées à guard.');
   if (action === 'save') {
     const result = await saveMemory(port, new SecurityScanner(), values);
     console.log(`Étape ${result.number} enregistrée · ${result.tracked} fichiers suivis.`);
@@ -50,8 +55,20 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  const message=error instanceof Error && !('code' in error)?error.message:'Opération impossible. Vérifier les paramètres, le dépôt Git et les droits.';
-  if(process.argv.includes('--json')) console.log(JSON.stringify({schema:'contextforge.guard.v1',decision:'unverified',exit:14,instruction:message,testsVerified:false}));
+  const message =
+    error instanceof Error && !('code' in error)
+      ? error.message
+      : 'Opération impossible. Vérifier les paramètres, le dépôt Git et les droits.';
+  if (process.argv.includes('--json'))
+    console.log(
+      JSON.stringify({
+        schema: 'contextforge.guard.v1',
+        decision: 'unverified',
+        exit: 14,
+        instruction: message,
+        testsVerified: false,
+      }),
+    );
   else console.error(message);
   process.exitCode = 14;
 });

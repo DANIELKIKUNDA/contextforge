@@ -11,9 +11,9 @@ evidence.mkdir(parents=True, exist_ok=True)
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)/'Projet de reprise'
-    subprocess.run(['git','clone','-q','--no-hardlinks',str(project),str(root)],check=True)
+    subprocess.run(['git','-c','core.autocrlf=false','clone','-q','--no-hardlinks',str(project),str(root)],check=True)
     profile = Path(tmp)/'approved.json'
-    profile.write_bytes((project/'architecture/contextforge.guard.json').read_bytes())
+    profile.write_bytes((root/'architecture/contextforge.guard.json').read_bytes())
     prefix = ['node',str(cli)]
     args = ['--root',str(root)]
     def save():

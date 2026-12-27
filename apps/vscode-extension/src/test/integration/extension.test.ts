@@ -33,10 +33,16 @@ function sourceFile(relativePath: string): SourceFile {
  * ID VS Code réel : publisher.name = contextforge.contextforge
  */
 describe('Extension VS Code — Intégration', () => {
-  it("activation de l'extension sans erreur", async () => {
+  it("activation de l'extension sans erreur", async function () {
+    this.timeout(15000);
     // L'extension est activée automatiquement par VS Code au démarrage
     const ext = vscode.extensions.getExtension('contextforge.contextforge');
     expect(ext).to.not.be.undefined;
+    // Le processus de tests peut démarrer avant onStartupFinished.
+    const limit = Date.now() + 12000;
+    while (!ext?.isActive && Date.now() < limit) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
     expect(ext?.isActive).to.be.true;
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "contextforge",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "private": true,
   "displayName": "ContextForge",
   "description": "Générateur de Context Packs local, offline-first et sécurisé",
@@ -82,7 +82,7 @@
     "test:watch": "vitest",
     "test:integration": "tsx src/test/runTest.ts",
     "clean": "rimraf dist",
-    "package": "node -e \"require('node:fs').mkdirSync('../../artifacts/release',{ recursive: true })\" && vsce package --out ../../artifacts/release/contextforge-1.0.0-rc.4.vsix --no-dependencies",
+    "package": "node -e \"require('node:fs').mkdirSync('../../artifacts/release',{ recursive: true })\" && vsce package --out ../../artifacts/release/contextforge-1.0.0-rc.5.vsix --no-dependencies",
     "package:extension": "pnpm package",
     "package:ls": "vsce ls --no-dependencies"
   },

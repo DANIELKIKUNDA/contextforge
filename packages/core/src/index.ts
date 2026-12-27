@@ -87,3 +87,5 @@ export type { MemoryNote, MemoryPort } from './project-memory.js';
 export { saveMemory, resumeMemory } from './project-memory.js';
 export type { GuardPort } from './guard.js';
 export { guard } from './guard.js';
+export { mission } from './mission.js';
+export type { MissionPort, MissionOptions } from './mission.js';

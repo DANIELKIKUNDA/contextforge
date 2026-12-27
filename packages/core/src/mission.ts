@@ -1,0 +1,91 @@
+import {createHash} from 'node:crypto';
+import {guard} from './guard.js';
+import type {GuardPort} from './guard.js';
+import type {MemoryPort} from './project-memory.js';
+
+export interface MissionPort{
+ readPlan():Promise<string>;
+ testSource(name:string):Promise<string>;
+ test(name:string,pin:string):Promise<string>;
+ indexed(files:Map<string,string>):Promise<boolean>;
+}
+type Link={id:string;decision:string;sources:string[];test:string;sha256:string;count:number};
+type Plan={version:1;profile:string;requirements:Link[]};
+export type MissionOptions={mode:string;pin:string;sender:string;recipient:string;expect:string};
+const hex=/^[a-f0-9]{64}$/;
+const label=/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/;
+function digest(s:string){return createHash('sha256').update(s).digest('hex');}
+function demand(state:unknown,message:string):asserts state {
+ if(!state)throw new Error(message);
+}
+
+function plan(raw:string,pin:string,profile:string){
+ demand(hex.test(pin)&&digest(raw)===pin,'Contrat absent ou empreinte différente de la référence.');
+ let data:Plan;
+ try{data=JSON.parse(raw);}catch{throw new Error('Contrat JSON invalide.');}
+ demand(data?.version===1&&data.profile===digest(profile)&&Array.isArray(data.requirements)&&data.requirements.length>0&&data.requirements.length<=50,'Profil non lié au contrat ou exigences absentes.');
+ const ids=new Set<string>();
+ const tests=new Set<string>();
+ for(const r of data.requirements){
+ demand(r && typeof r.id==='string'&&label.test(r.id)&&!ids.has(r.id)&&typeof r.decision==='string'&&
+ Array.isArray(r.sources)&&r.sources.length>0&&r.sources.length<=50&&r.sources.every(p=>typeof p==='string'&&p.length>0&&p.length<=500&& !/\p{Cc}|\p{Cf}/u.test(p))&&
+ typeof r.test==='string'&&/^[A-Za-z0-9_-]{1,80}\.test\.cjs$/.test(r.test)&&!tests.has(r.test.toLowerCase())&&
+ typeof r.sha256==='string'&&hex.test(r.sha256)&&Number.isSafeInteger(r.count)&&r.count>=1,'Exigence ambiguë, doublon ou test invalide.');
+ ids.add(r.id);
+ tests.add(r.test.toLowerCase());
+ }
+ return data.requirements;
+}
+
+function passed(tap:string,count:number){
+ for(const [name,n] of [['tests',count],['pass',count],['fail',0],['skipped',0],['todo',0],['cancelled',0]] as const){
+ const rows=tap.split(/\r?\n/).filter(row=>row.startsWith('# '+name+' '));
+ if(rows.length!==1||rows[0]!=='# '+name+' '+n)return false;
+ }
+ return !/^not ok /m.test(tap);
+}
+
+export async function mission(memory:MemoryPort,doctor:GuardPort,io:MissionPort,options:MissionOptions){
+ const {mode,pin,sender,recipient,expect}=options;
+ demand(['verify','integrate','handoff','accept'].includes(mode),'Mode de mission inconnu.');
+ const transfer=mode==='handoff'||mode==='accept';
+ if(transfer)demand(label.test(sender)&&label.test(recipient)&&sender!==recipient,'Deux identifiants de session distincts sont nécessaires.');
+ if(mode==='accept') demand(hex.test(expect),'Empreinte de passage requise.');
+ else demand(!expect,'Utiliser accept pour comparer une transmission.');
+ const context=await doctor.inspect();
+ const links=plan(await io.readPlan(),pin,context.profile);
+ const before=await guard(memory,doctor);
+ const report=before.report;
+ const base={schema:'contextforge.mission.v1',mode,contract:pin,architecture:report};
+ const fail=(decision:string,exit:number,instruction:string)=>({...base,decision,exit,instruction,testsVerified:false});
+ if(report.exit===10)return fail('blocked',10,'Corriger les dépendances interdites.');
+ const key=digest(JSON.stringify(['v1',sender,recipient,pin,report.fingerprint]));
+ if(mode==='accept' && key!==expect)return fail('stale',14,'Session, contrat ou projet différent du passage attendu.');
+ const checked=new Set(before.paths);
+ const matrix=links.map(r=>({
+ id:r.id,decision:r.decision,sources:r.sources,test:r.test,expected:r.count,
+ linked:report.approvedDecisions.includes(r.decision)&&r.sources.every(p=>checked.has(p)&&before.snapshot.has(p)),
+ status:'pending'
+ }));
+ const broken=matrix.filter(m=>!m.linked);
+ if(broken.length)return {...fail('missing',12,'Retrouver les sources ou les décisions absentes du périmètre.'),missing:broken.map(m=>m.id)};
+ const inspectTests=async()=>{
+ for(const r of links) demand(digest(await io.testSource(r.test))===r.sha256,'Test absent ou modifié · '+r.id);
+ };
+ await inspectTests();
+ if(mode==='integrate' && !await io.indexed(before.snapshot))return fail('index_mismatch',14,'Examiner les différences entre le disque et l’index Git.');
+ for(const [i,r] of links.entries()){
+ const row=matrix[i];
+ demand(row,'Exigence absente.');
+ row.status=passed(await io.test(r.test,r.sha256),r.count)?'pass':'failed';
+ }
+ await inspectTests();
+ demand(digest(await io.readPlan())===pin,'Contrat modifié pendant les essais.');
+ const after=await guard(memory,doctor,report.fingerprint);
+ demand(after.report.fingerprint===report.fingerprint&&after.report.exit===report.exit&&(await doctor.inspect()).profile===context.profile,'Projet ou profil modifié pendant les tests. Recommencer.');
+ if(mode==='integrate' && !await io.indexed(after.snapshot))return fail('index_mismatch',14,'Index Git modifié pendant les tests.');
+ if(matrix.some(m=>m.status!=='pass'))return {...fail('regression',13,'Échec, test incomplet ou interrompu. Vérifier les exigences indiquées.'),matrix};
+ const proof={...base,matrix,testsVerified:true,passedTests:links.reduce((acc,l)=>acc+l.count,0)};
+ if(report.changed)return {...proof,decision:'review',exit:11,instruction:'Relire les changements puis enregistrer un bilan après revue.'};
+ return {...proof,decision:'pass',exit:0,instruction:'Exigences déclarées vérifiées pour cet état.',...(transfer?{sender,recipient,receipt:key}:{})};
+}

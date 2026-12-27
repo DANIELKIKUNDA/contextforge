@@ -167,6 +167,7 @@ function evidence(
   );
   return {
     checked: inv.checked_files,
+    paths: inv.checked_paths,
     waived: r.current.waived,
     added,
     inherited,
@@ -256,5 +257,5 @@ export async function guard(memory: MemoryPort, doctor: GuardPort, expected = ''
     '',
     before.markdown,
   ].join('\n');
-  return { report, markdown };
+  return { report, markdown, snapshot: before.snapshot, paths: result.paths };
 }

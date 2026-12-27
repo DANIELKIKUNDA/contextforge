@@ -13,3 +13,4 @@ export { NodeFileDiscoveryAdapter } from './node-file-discovery.adapter.js';
 export { NodeFileContentReaderAdapter } from './node-file-content-reader.adapter.js';
 export { NodeMemory } from './node-memory.js';
 export { NodeGuard } from './node-guard.js';
+export { NodeMission } from './node-mission.js';

@@ -35,6 +35,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Prepare style corrections
+        run: |
+          pnpm exec biome check --write --unsafe packages/core/src/mission.ts packages/scanner/src/node-mission.ts apps/cli/src/memory.ts packages/core/src/guard.ts || true
+          git diff > "$RUNNER_TEMP/format.patch"
+          git restore -- packages/core/src/mission.ts packages/scanner/src/node-mission.ts apps/cli/src/memory.ts packages/core/src/guard.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formatting
+          path: ${{ runner.temp }}/format.patch
+          retention-days: 1
       - name: Build packages (dependency order)
         run: pnpm build
 
@@ -99,12 +109,12 @@ jobs:
         working-directory: artifacts/release
         run: |
           cp ../../apps/cli/dist/memoire.cjs .
-          sha256sum contextforge-1.0.0-rc.4.vsix > contextforge-1.0.0-rc.4.vsix.sha256
-          cat contextforge-1.0.0-rc.4.vsix.sha256
+          sha256sum contextforge-1.0.0-rc.5.vsix > contextforge-1.0.0-rc.5.vsix.sha256
+          cat contextforge-1.0.0-rc.5.vsix.sha256
 
       - name: Verify SHA-256
         working-directory: artifacts/release
-        run: sha256sum --check contextforge-1.0.0-rc.4.vsix.sha256
+        run: sha256sum --check contextforge-1.0.0-rc.5.vsix.sha256
 
       - name: List package contents
         run: pnpm package:ls
@@ -113,11 +123,11 @@ jobs:
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@v4
         with:
-          name: contextforge-1.0.0-rc.4
+          name: contextforge-1.0.0-rc.5
           path: |
             artifacts/release/memoire.cjs
-            artifacts/release/contextforge-1.0.0-rc.4.vsix
-            artifacts/release/contextforge-1.0.0-rc.4.vsix.sha256
+            artifacts/release/contextforge-1.0.0-rc.5.vsix
+            artifacts/release/contextforge-1.0.0-rc.5.vsix.sha256
           retention-days: 90
 
   architecture:
@@ -179,6 +189,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/providers"
           cp "$RUNNER_TEMP/ts/node_modules/typescript/lib/typescript.js" "$RUNNER_TEMP/providers/"
           python3 scripts/guard-contract.py apps/cli/dist/memoire.cjs "$RUNNER_TEMP/devdoctor" "$RUNNER_TEMP/guard"
+          python3 scripts/mission-contract.py apps/cli/dist/memoire.cjs "$RUNNER_TEMP/devdoctor" "$RUNNER_TEMP/guard"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -193,7 +204,7 @@ jobs:
     name: Memory on Windows
     needs: package
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -214,7 +225,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: contextforge-1.0.0-rc.4
+          name: contextforge-1.0.0-rc.5
           path: portable
       - name: Test the packaged CLI in separate Windows processes
         run: python -X utf8 scripts/memory-contract.py portable/memoire.cjs
@@ -227,3 +238,4 @@ jobs:
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/providers"
           Copy-Item "$env:RUNNER_TEMP/ts/node_modules/typescript/lib/typescript.js" "$env:RUNNER_TEMP/providers/"
           python -X utf8 scripts/guard-contract.py portable/memoire.cjs "$env:RUNNER_TEMP/devdoctor.exe" "$env:RUNNER_TEMP/guard"
+          python -X utf8 scripts/mission-contract.py portable/memoire.cjs "$env:RUNNER_TEMP/devdoctor.exe" "$env:RUNNER_TEMP/guard"

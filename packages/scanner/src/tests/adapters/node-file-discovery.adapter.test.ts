@@ -52,6 +52,15 @@ describe('NodeFileDiscoveryAdapter', () => {
     expect(paths).toContain('docs/readme.md');
   });
 
+  it('reads root selections and a direct file without exporting ignore controls', async () => {
+    for (const selection of ['.', dir]) {
+      const files = await adapter.discover(dir, [selection]);
+      expect(files.map((f) => f.relativePath)).toEqual(['docs/readme.md', 'src/index.ts']);
+    }
+    const only = await adapter.discover(dir, ['src/index.ts', 'src/index.ts']);
+    expect(only.map((f) => f.relativePath)).toEqual(['src/index.ts']);
+  });
+
   it('should ignore .git', async () => {
     const files = await adapter.discover(dir, [dir]);
     const paths = files.map((f) => f.relativePath as string);

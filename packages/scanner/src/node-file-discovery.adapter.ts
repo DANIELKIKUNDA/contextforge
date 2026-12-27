@@ -102,6 +102,7 @@ export class NodeFileDiscoveryAdapter implements FileDiscoveryPort {
 
       const fullPath = join(currentPath, entry);
       if (isDefaultExcludedDir(entry)) continue;
+      if (entry === '.gitignore' || entry === '.contextforgeignore') continue;
       if (shouldRejectSymlink(fullPath)) continue;
 
       let stat: ReturnType<typeof statSync>;

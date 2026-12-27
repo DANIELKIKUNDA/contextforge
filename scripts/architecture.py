@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 BASE = '67bd4b217cc61e49c34abc5e78c3374b872bf0fa'
-PIN = '39191695d609d66bfd151b284eda4feb1c4d82774f4e9be216855d1c085b8f45'
+PIN = 'df82b36193a97b57905be2473eb979d50513e3336692562e83800d26b736d223'
 ROOT = Path(__file__).resolve().parents[1]
 DECISIONS = (
     ('ADR-001', 'adr-001-correct-packing-port-data-flow.md', 'Préserver les métriques du port de répartition.'),
@@ -77,7 +77,8 @@ def main():
         lines.append(f"- {f['code']} · `{f['file']}` · ligne {f.get('line','?')}")
     if len(report['new'])>30:
         lines.append('Liste abrégée aux trente premiers constats.')
-    status=14 if missing else (10 if report['new'] or result.returncode else 0)
+    incomplete=missing or inv['scope_status'] != 'complete'
+    status=14 if incomplete else (10 if report['new'] or result.returncode else 0)
     scenario='Non exécuté. Prévoir le contrôle du comportement avant intégration.'
     if args.contract and not status:
         p=subprocess.run([sys.executable,'scripts/preview-contract.py'],cwd=ROOT,timeout=180,capture_output=True)
@@ -91,7 +92,7 @@ def main():
     lines+=['','## Comportement et suite','',scenario,'',
             {0:'Relire les écarts hérités et les contrôles non couverts, puis lancer la CI.',
              10:'Corriger les écarts puis relancer sans changer la politique.',
-             14:'Compléter les décisions manquantes avant la reprise.'}[status]]
+             14:'Vérifier la couverture et les décisions manquantes avant la reprise.'}[status]]
     text='\n'.join(lines)+'\n'
     if args.output:
         with args.output.open('x',encoding='utf8') as out:

@@ -9,8 +9,13 @@ import sys
 import tempfile
 
 BASE = '67bd4b217cc61e49c34abc5e78c3374b872bf0fa'
-PIN = 'df82b36193a97b57905be2473eb979d50513e3336692562e83800d26b736d223'
+PIN = '82b725801b4d41289fa727ff1fcfefa7885a24abf7f316ca54e1fa749e88d2f9'
 ROOT = Path(__file__).resolve().parents[1]
+DECISION_PINS = {
+    'ADR-001': '10a3e811ea4b68f42e5873f106044523b30d39e1f0151d1f740cb125f9e2e959',
+    'ADR-002': 'be16dcc755f93e1438b7a8ee60b706e995682561644e04a5ef69d89981c1e03f',
+    'ADR-003': 'da34a5e0dd0ac8dca8caac95850f2620d5d9826d1d1af83d6fa31c8fb92a7536',
+}
 DECISIONS = (
     ('ADR-001', 'adr-001-correct-packing-port-data-flow.md', 'Préserver les métriques du port de répartition.'),
     ('ADR-002', 'adr-002-context-pack-writer-payload.md', 'Transmettre au writer les contenus acceptés.'),
@@ -40,9 +45,13 @@ def main():
     if binary.is_file() and provider.is_file() and ROOT not in provider.resolve().parents:
         os.environ.setdefault('DEVDOCTOR_TYPESCRIPT_MODULE',str(provider))
     head = checked(['git','rev-parse','HEAD'])
+    state=checked(['git','status','--porcelain','-z','--untracked-files=normal'])
+    changed=checked(['git','diff','--no-ext-diff','--name-only','-z',args.base,'HEAD','--'])
     lines=['# Reprise de ContextForge', '', 'Contrôle de développement. Livraison non certifiée.',
            '', f'- Référence Git `{args.base}`', f'- Révision observée `{head}`',
            f'- Règles SHA-256 `{args.sha256}`', '', '## Décisions à relire', '']
+    lines[6:6]=[f'- Chemins modifiés entre les commits · {len([n for n in changed.split(chr(0)) if n])}',
+                '- Modifications locales · '+('présentes' if state else 'aucune détectée par Git')]
     missing=False
     for key, name, intent in DECISIONS:
         rel='docs/decisions/'+name
@@ -50,7 +59,9 @@ def main():
         present=file.is_file() and not file.is_symlink() and ROOT in file.resolve().parents and file.stat().st_size > 0
         stamp=hashlib.sha256(file.read_bytes()).hexdigest() if present else 'ABSENTE'
         lines.append(f'- {key} · {intent}  \n  `{rel}`  \n  `{stamp}`')
-        missing |= not present
+        if stamp != DECISION_PINS[key]:
+            lines.append(f'  Décision {key} absente ou modifiée. Revue humaine requise.')
+            missing=True
     with tempfile.TemporaryDirectory(prefix='cf-policy-') as temp:
         path=Path(temp)/'approved.yaml'
         path.write_bytes(policy)
@@ -80,6 +91,7 @@ def main():
     incomplete=missing or inv['scope_status'] != 'complete'
     status=14 if incomplete else (10 if report['new'] or result.returncode else 0)
     scenario='Non exécuté. Prévoir le contrôle du comportement avant intégration.'
+    lines.append(f"- Exclusions déclarées · {inv['excluded_files']} · répertoires techniques écartés · {inv['excluded_directory_count']}")
     if args.contract and not status:
         p=subprocess.run([sys.executable,'scripts/preview-contract.py'],cwd=ROOT,timeout=180,capture_output=True)
         if p.returncode:
@@ -97,7 +109,7 @@ def main():
     if args.output:
         with args.output.open('x',encoding='utf8') as out:
             out.write(text)
-    print(text)
+    sys.stdout.buffer.write(text.encode("utf8"))
     return status
 
 if __name__=='__main__':

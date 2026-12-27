@@ -88,12 +88,12 @@ jobs:
       - name: Compute SHA-256
         working-directory: artifacts/release
         run: |
-          sha256sum contextforge-1.0.0-rc.1.vsix > contextforge-1.0.0-rc.1.vsix.sha256
-          cat contextforge-1.0.0-rc.1.vsix.sha256
+          sha256sum contextforge-1.0.0-rc.2.vsix > contextforge-1.0.0-rc.2.vsix.sha256
+          cat contextforge-1.0.0-rc.2.vsix.sha256
 
       - name: Verify SHA-256
         working-directory: artifacts/release
-        run: sha256sum --check contextforge-1.0.0-rc.1.vsix.sha256
+        run: sha256sum --check contextforge-1.0.0-rc.2.vsix.sha256
 
       - name: List package contents
         run: pnpm package:ls
@@ -102,10 +102,10 @@ jobs:
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@v4
         with:
-          name: contextforge-1.0.0-rc.1
+          name: contextforge-1.0.0-rc.2
           path: |
-            artifacts/release/contextforge-1.0.0-rc.1.vsix
-            artifacts/release/contextforge-1.0.0-rc.1.vsix.sha256
+            artifacts/release/contextforge-1.0.0-rc.2.vsix
+            artifacts/release/contextforge-1.0.0-rc.2.vsix.sha256
           retention-days: 90
 
   architecture:
@@ -142,6 +142,14 @@ jobs:
           export DEVDOCTOR_TYPESCRIPT_MODULE="$RUNNER_TEMP/ts/node_modules/typescript/lib/typescript.js"
           python3 project/scripts/architecture.py --output "$RUNNER_TEMP/reprise.md"
           git clone -q --no-hardlinks project probe
+          mkdir -p probe/packages/core/dist
+          echo "const generated = 1;" > probe/packages/core/dist/index.js
+          python3 probe/scripts/architecture.py
+          printf "changed" >> probe/docs/decisions/adr-003-preview-evidence.md
+          status=0
+          python3 probe/scripts/architecture.py || status=$?
+          test "$status" = 14
+          git -C probe restore -- docs/decisions/adr-003-preview-evidence.md
           echo "import 'vscode';" > probe/packages/core/src/injected.ts
           status=0
           python3 probe/scripts/architecture.py --output "$RUNNER_TEMP/refus.md" || status=$?

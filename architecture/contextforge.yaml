@@ -3,6 +3,7 @@ require_coverage: true
 recursive_patterns: true
 typescript_ast: true
 coverage_scope: ["**/*"]
+coverage_exclude: ["packages/*/dist/**", "apps/*/dist/**", "apps/*/.vscode-test/**", ".contextforge/output/**"]
 groups:
   tooling:
     paths: ["scripts/**", "vitest.workspace.ts", "apps/*/vitest.config.ts", "packages/*/vitest.config.ts"]

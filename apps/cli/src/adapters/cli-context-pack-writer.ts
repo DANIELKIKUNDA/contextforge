@@ -14,11 +14,19 @@ export class CliContextPackWriter implements ContextPackWriterPort {
 
   async writeTemporary(request: ContextPackWriteRequest): Promise<string> {
     const tmpDir = path.join(request.outputRoot, '.tmp', `${request.packId}-${Date.now()}`);
-    await this.writer.createTemporaryDir(tmpDir);
-
     const files = this.outputGenerator.generate(request);
-    for (const [relativePath, content] of files) {
-      await this.writer.writeFile(tmpDir, relativePath, content);
+    await this.writer.createTemporaryDir(tmpDir);
+    try {
+      for (const [relativePath, content] of files) {
+        await this.writer.writeFile(tmpDir, relativePath, content);
+      }
+      const written = new Set(await this.writer.listWrittenFiles(tmpDir));
+      for (const path of files.keys()) {
+        if (!written.has(path)) throw new Error('Dossier temporaire incomplet');
+      }
+    } catch (error) {
+      await this.writer.rollback(tmpDir);
+      throw error;
     }
 
     return tmpDir;

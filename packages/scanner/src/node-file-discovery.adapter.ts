@@ -74,7 +74,7 @@ export class NodeFileDiscoveryAdapter implements FileDiscoveryPort {
   }
 
   private async scanRecursive(
-    currentPath: string,
+    requestedPath: string,
     root: string,
     gitignore: ReturnType<typeof loadGitignore>,
     contextforgeignore: ReturnType<typeof loadContextforgeIgnore>,
@@ -84,6 +84,7 @@ export class NodeFileDiscoveryAdapter implements FileDiscoveryPort {
   ): Promise<void> {
     if (cancellation?.cancelled) return;
 
+    let currentPath = requestedPath;
     let entries: string[];
     try {
       if (statSync(currentPath).isFile()) {

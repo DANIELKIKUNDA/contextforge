@@ -15,12 +15,21 @@ export class ReadmeGenerator {
     lines.push(`**Profile** : ${manifest.profile}`);
     lines.push(`**Generated** : ${manifest.generatedAt}`);
     lines.push('');
+    if (manifest.snapshotSha256) {
+      lines.push('## Reprise du projet', '', `Empreinte du contexte : ${manifest.snapshotSha256}`, '');
+      const decisions = manifest.includedFiles.filter((path) =>
+        /(^|\/)(AGENTS\.md|CLAUDE\.md|docs\/(adr|decisions)\/.+\.md)$/i.test(path),
+      );
+      if (!decisions.length) lines.push('Aucune décision détectée dans cette sélection.');
+      for (const path of decisions) lines.push(`- À relire : ${path}`);
+      lines.push('', 'Vérifier les exclusions et les contrôles requis avant de commencer.', '');
+    }
     lines.push('## 📦 Volumes');
     lines.push('');
 
-    for (const volume of manifest.volumes) {
+    for (const [index, volume] of manifest.volumes.entries()) {
       lines.push(
-        `- **Volume ${volume.index + 1}** : \`${volume.outputFileName}\` (${volume.fileCount} fichiers, ~${volume.estimatedTokens} tokens)`,
+        `- **Volume ${index + 1}** : \`${volume.outputFileName}\` (${volume.fileCount} fichiers, ~${volume.estimatedTokens} tokens)`,
       );
     }
 

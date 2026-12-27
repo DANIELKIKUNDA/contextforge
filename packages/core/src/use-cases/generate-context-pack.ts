@@ -309,7 +309,7 @@ export class GenerateContextPack {
       }
       const fileCount = v.fileIds.length;
       return {
-        index: v.index,
+        index: v.index + 1,
         outputFileName: v.outputFileName,
         fileCount,
         estimatedTokens: v.estimatedTokens,

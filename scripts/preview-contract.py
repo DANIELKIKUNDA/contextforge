@@ -14,14 +14,19 @@ with tempfile.TemporaryDirectory(prefix='contextforge-') as tmp:
     for n, size in enumerate([3200, 3000, 500, 300]):
         (folder/f'{n}.ts').write_text(f'// witness-{n} ' + 'z'*(size*4-13), encoding='utf8')
     (folder/'big.ts').write_text('z'*17000, encoding='utf8')
+    decisions=folder/'docs'/'decisions'
+    decisions.mkdir(parents=True)
+    (decisions/'adr-003.md').write_text('Approved example', encoding='utf8')
     run('apps/cli/dist/index.js','generate','-r',tmp,'-o','Budget témoin','-p','ai-general','-t','4000')
     manifests = list(folder.rglob('manifest.json'))
     assert len(manifests) == 1, manifests
     manifest = json.loads(manifests[0].read_text(encoding='utf8'))
     assert len(manifest['snapshotSha256']) == 64
     assert len(manifest['volumes']) == 2, manifest['volumes']
-    assert len(manifest['includedFiles']) == 4
+    assert len(manifest['includedFiles']) == 5
     assert manifest['oversizedFiles'] == ['big.ts']
+    assert 'docs/decisions/adr-003.md' in (manifests[0].parent/'README.md').read_text(encoding='utf8')
+    assert [v['index'] for v in manifest['volumes']] == [1,2]
     combined = ''
     for v in manifest['volumes']:
         text = (manifests[0].parent/v['outputFileName']).read_text(encoding='utf8')
@@ -29,7 +34,13 @@ with tempfile.TemporaryDirectory(prefix='contextforge-') as tmp:
         combined += text
     for n in range(4):
         assert combined.count(f'witness-{n} ') == 1
-    print('CLI: 4 distinct contents, 2 bounded volumes, oversized file reported')
+    run('--input-type=module','-e',r"""
+import assert from 'node:assert/strict';
+import {NodeFileDiscoveryAdapter} from './packages/scanner/dist/index.js';
+const selected=await new NodeFileDiscoveryAdapter().discover(process.argv[1],['0.ts','0.ts']);
+assert.deepEqual(selected.map(f=>f.relativePath),['0.ts']);
+""", tmp)
+    print('CLI: 5 files including ADR, 2 bounded volumes, oversized file reported')
 
 run('--input-type=module','-e',r"""
 import assert from 'node:assert/strict';

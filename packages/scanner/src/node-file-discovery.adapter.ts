@@ -1,5 +1,5 @@
 import { readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { SourceFile } from '@contextforge/contracts';
 import type { CancellationToken, FileDiscoveryPort } from '@contextforge/core';
 import {
@@ -32,8 +32,28 @@ export class NodeFileDiscoveryAdapter implements FileDiscoveryPort {
       if (cancellation?.cancelled) break;
 
       try {
-        const relativePath = normalizePath(selected, root);
-        const absolutePath = join(root, relativePath);
+        // The root is a selection, not a file RelativePath (which cannot be empty).
+        if (!selected.trim()) continue;
+        let absolutePath = root;
+        if (resolve(root, selected) !== root) {
+          const relativePath = normalizePath(selected, root);
+          let excluded = false;
+          for (const part of relativePath.split('/')) {
+            absolutePath = join(absolutePath, part);
+            const path = normalizePath(absolutePath, root);
+            if (
+              isDefaultExcludedDir(part) ||
+              shouldRejectSymlink(absolutePath) ||
+              isIgnoredByGitignore(path, gitignore) ||
+              isIgnoredByContextforgeIgnore(path, contextforgeignore)
+            ) {
+              excluded = true;
+              break;
+            }
+          }
+          if (excluded) continue;
+        }
+        if (shouldRejectSymlink(absolutePath)) continue;
 
         await this.scanRecursive(
           absolutePath,
@@ -66,7 +86,12 @@ export class NodeFileDiscoveryAdapter implements FileDiscoveryPort {
 
     let entries: string[];
     try {
-      entries = readdirSync(currentPath);
+      if (statSync(currentPath).isFile()) {
+        entries = [basename(currentPath)];
+        currentPath = dirname(currentPath);
+      } else {
+        entries = readdirSync(currentPath);
+      }
     } catch {
       return;
     }

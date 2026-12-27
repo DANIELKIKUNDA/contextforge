@@ -37,6 +37,31 @@ with tempfile.TemporaryDirectory() as tmp:
     assert good['checked']>200 and len(good['approvedDecisions'])==6
     proof=good['fingerprint']
     assert check('02-autre-session','pass',0,'--expect',proof)['fingerprint']==proof
+    # Test a real user-facing behavior of the freshly built bundle against this clone.
+    import hashlib
+    def sha(file):
+        return hashlib.sha256(file.read_bytes()).hexdigest()
+    test=Path(tmp)/'resume.test.cjs'
+    test.write_text("""const test=require('node:test');
+const assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+test('resume-next',()=>{
+ const out=execFileSync(process.execPath,[process.env.CF_CLI,'resume','--root',process.env.CF_PROJECT],{encoding:'utf8'});
+ assert(out.includes('Vérifier les dépendances avant de poursuivre le travail'));
+ assert(out.includes('Reprise de ContextForge'));
+});
+""",encoding='utf8')
+    contract=Path(tmp)/'mission.json'
+    contract.write_text(json.dumps(dict(version=1,profile=sha(profile),requirements=[
+        dict(id='CF-RESUME',decision='docs/decisions/adr-006-mission.md',
+            sources=['apps/cli/src/memory.ts','packages/core/src/project-memory.ts'],
+            test=test.name,sha256=sha(test),count=1,cases=['resume-next'])])))
+    real=subprocess.run(prefix+['integrate',*args,'--profile',str(profile),'--doctor',str(doctor),
+                         '--contract',str(contract),'--pin',sha(contract)],capture_output=True,encoding='utf8',timeout=240)
+    result=json.loads(real.stdout)
+    assert result['decision']=='pass' and result['testsVerified'] and real.returncode==0,result
+    (evidence/'22-real-contract.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
+    print('PASS - linked requirement CF-RESUME on real checkout')
     doc=root/'AGENTS.md'
     previous=doc.read_bytes()
     doc.write_bytes(previous+b'\n')

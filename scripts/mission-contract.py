@@ -41,7 +41,7 @@ test('solde',()=>assert.equal(fn(50,50),0));
 """,encoding='utf8')
     plan=baseline/'contract.json'
     plan.write_text(json.dumps(dict(version=1,profile=digest(profile),requirements=[dict(
-         id='FIN-01',decision='spec.md',sources=['src/caisse.cjs'],test=test.name,sha256=digest(test),count=2)])))
+         id='FIN-01',decision='spec.md',sources=['src/caisse.cjs'],test=test.name,sha256=digest(test),count=2,cases=["acompte","solde"])])))
     cli_args=['--root',str(root)]
     options=[*cli_args,'--doctor',str(doctor),'--profile',str(profile)]
     def save():
@@ -77,8 +77,8 @@ test('solde',()=>assert.equal(fn(50,50),0));
     check('18-test-change','verify','unverified',14)
     test.write_bytes(original)
     plan_bytes=plan.read_bytes()
-    plan.write_bytes(plan_bytes.replace(b'"count": 2',b'"count": 3'))
-    check('19-count','verify','regression',13)
+    plan.write_bytes(plan_bytes.replace(b'"solde"',b'"test-absent"'))
+    check('19-wrong-name','verify','regression',13)
     plan.write_bytes(plan_bytes)
     proc=subprocess.Popen(['node',str(cli),'watch',*options,'--cycles','2','--interval','2'],stdout=subprocess.PIPE,encoding='utf8')
     first=json.loads(proc.stdout.readline())

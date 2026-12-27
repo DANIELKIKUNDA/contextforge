@@ -35,16 +35,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Prepare style corrections
-        run: |
-          pnpm exec biome check --write --unsafe packages/core/src/mission.ts packages/scanner/src/node-mission.ts apps/cli/src/memory.ts packages/core/src/guard.ts || true
-          git diff > "$RUNNER_TEMP/format.patch"
-          git restore -- packages/core/src/mission.ts packages/scanner/src/node-mission.ts apps/cli/src/memory.ts packages/core/src/guard.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: formatting
-          path: ${{ runner.temp }}/format.patch
-          retention-days: 1
       - name: Build packages (dependency order)
         run: pnpm build
 

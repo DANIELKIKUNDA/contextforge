@@ -201,5 +201,12 @@ export async function resumeMemory(port: MemoryPort, history = false) {
     'Périmètre limité aux formats suivis sur disque, hors exclusions. Relire les règles du projet et vérifier les tests avant toute modification.',
     '',
   );
-  return { changed: changed.length, markdown: lines.join('\n') };
+  return {
+    changed: changed.length,
+    markdown: lines.join('\n'),
+    snapshot: current,
+    journal: digest(raw),
+    changes: changed,
+    last,
+  };
 }

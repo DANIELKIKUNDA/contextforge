@@ -1,6 +1,6 @@
 {
   "name": "contextforge",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "private": true,
   "displayName": "ContextForge",
   "description": "Générateur de Context Packs local, offline-first et sécurisé",
@@ -46,6 +46,10 @@
       {
         "command": "contextForge.memoryHistory",
         "title": "ContextForge: Voir l’historique du projet"
+      },
+      {
+        "command": "contextForge.guardMemory",
+        "title": "ContextForge: Vérifier la reprise avec DevDoctor"
       }
     ],
     "configuration": {
@@ -78,7 +82,7 @@
     "test:watch": "vitest",
     "test:integration": "tsx src/test/runTest.ts",
     "clean": "rimraf dist",
-    "package": "node -e \"require('node:fs').mkdirSync('../../artifacts/release',{ recursive: true })\" && vsce package --out ../../artifacts/release/contextforge-1.0.0-rc.3.vsix --no-dependencies",
+    "package": "node -e \"require('node:fs').mkdirSync('../../artifacts/release',{ recursive: true })\" && vsce package --out ../../artifacts/release/contextforge-1.0.0-rc.4.vsix --no-dependencies",
     "package:extension": "pnpm package",
     "package:ls": "vsce ls --no-dependencies"
   },

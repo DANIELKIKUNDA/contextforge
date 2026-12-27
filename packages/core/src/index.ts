@@ -85,3 +85,5 @@ export { CancelContextPackGeneration } from './use-cases/cancel-context-pack-gen
 export { OpenLastContextPack } from './use-cases/open-last-context-pack.js';
 export type { MemoryNote, MemoryPort } from './project-memory.js';
 export { saveMemory, resumeMemory } from './project-memory.js';
+export type { GuardPort } from './guard.js';
+export { guard } from './guard.js';

@@ -1,6 +1,6 @@
-import { resumeMemory, saveMemory } from '@contextforge/core';
+import { guard, resumeMemory, saveMemory } from '@contextforge/core';
 import type { MemoryNote } from '@contextforge/core';
-import { NodeMemory } from '@contextforge/scanner';
+import { NodeGuard, NodeMemory } from '@contextforge/scanner';
 import { SecurityScanner } from '@contextforge/security';
 import type { ExtensionContext } from 'vscode';
 import { commands, window, workspace } from 'vscode';
@@ -65,16 +65,28 @@ async function run(action: string) {
     );
     return;
   }
-  const result = await resumeMemory(port, action === 'memoryHistory');
+  let content:string;
+  if(action==='guardMemory'){
+    const [doctor]=(await window.showOpenDialog({title:'DevDoctor de confiance hors du dépôt',canSelectMany:false}))??[];
+    if(!doctor || doctor.scheme!=='file') return;
+    const [profile]=(await window.showOpenDialog({title:'Profil JSON approuvé hors du dépôt',canSelectMany:false}))??[];
+    if(!profile || profile.scheme!=='file') return;
+    const confirm=await window.showWarningMessage('Lancer ce programme local et son fournisseur TypeScript ? '+doctor.fsPath,{modal:true},'Vérifier');
+    if(!confirm) return;
+    const result=await guard(port,new NodeGuard(folder.uri.fsPath,doctor.fsPath,profile.fsPath));
+    content=result.markdown;
+  }else{
+    content=(await resumeMemory(port,action==='memoryHistory')).markdown;
+  }
   const document = await workspace.openTextDocument({
     language: 'markdown',
-    content: result.markdown,
+    content,
   });
   await window.showTextDocument(document, { preview: false });
 }
 
 export function registerMemory(context: ExtensionContext) {
-  for (const action of ['saveMemory', 'resumeMemory', 'memoryHistory']) {
+  for (const action of ['saveMemory', 'resumeMemory', 'memoryHistory','guardMemory']) {
     context.subscriptions.push(
       commands.registerCommand(`contextForge.${action}`, async () => {
         try {

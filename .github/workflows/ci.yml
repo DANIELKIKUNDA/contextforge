@@ -35,6 +35,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Prepare style corrections
+        run: |
+          pnpm exec biome check --write --unsafe packages/core/src/guard.ts packages/scanner/src/node-guard.ts apps/cli/src/memory.ts apps/vscode-extension/src/commands/memory.ts packages/core/src/project-memory.ts || true
+          git diff > "$RUNNER_TEMP/format.patch"
+          git restore -- packages/core/src/guard.ts packages/scanner/src/node-guard.ts apps/cli/src/memory.ts apps/vscode-extension/src/commands/memory.ts packages/core/src/project-memory.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formatting
+          path: ${{ runner.temp }}/format.patch
+          retention-days: 1
       - name: Build packages (dependency order)
         run: pnpm build
 
@@ -99,12 +109,12 @@ jobs:
         working-directory: artifacts/release
         run: |
           cp ../../apps/cli/dist/memoire.cjs .
-          sha256sum contextforge-1.0.0-rc.3.vsix > contextforge-1.0.0-rc.3.vsix.sha256
-          cat contextforge-1.0.0-rc.3.vsix.sha256
+          sha256sum contextforge-1.0.0-rc.4.vsix > contextforge-1.0.0-rc.4.vsix.sha256
+          cat contextforge-1.0.0-rc.4.vsix.sha256
 
       - name: Verify SHA-256
         working-directory: artifacts/release
-        run: sha256sum --check contextforge-1.0.0-rc.3.vsix.sha256
+        run: sha256sum --check contextforge-1.0.0-rc.4.vsix.sha256
 
       - name: List package contents
         run: pnpm package:ls
@@ -113,11 +123,11 @@ jobs:
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@v4
         with:
-          name: contextforge-1.0.0-rc.3
+          name: contextforge-1.0.0-rc.4
           path: |
             artifacts/release/memoire.cjs
-            artifacts/release/contextforge-1.0.0-rc.3.vsix
-            artifacts/release/contextforge-1.0.0-rc.3.vsix.sha256
+            artifacts/release/contextforge-1.0.0-rc.4.vsix
+            artifacts/release/contextforge-1.0.0-rc.4.vsix.sha256
           retention-days: 90
 
   architecture:
@@ -167,6 +177,18 @@ jobs:
           python3 probe/scripts/architecture.py --output "$RUNNER_TEMP/refus.md" || status=$?
           test "$status" = 10
           grep -q ARCH_IMPORT_FORBIDDEN "$RUNNER_TEMP/refus.md"
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: project/package.json
+      - name: Replay handoffs on the real repository with the fixed verifier
+        working-directory: project
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm --dir apps/vscode-extension exec esbuild ../cli/src/memory.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../cli/dist/memoire.cjs
+          mkdir -p "$RUNNER_TEMP/providers"
+          cp "$RUNNER_TEMP/ts/node_modules/typescript/lib/typescript.js" "$RUNNER_TEMP/providers/"
+          python3 scripts/guard-contract.py apps/cli/dist/memoire.cjs "$RUNNER_TEMP/devdoctor" "$RUNNER_TEMP/guard"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -174,6 +196,7 @@ jobs:
           path: |
             ${{ runner.temp }}/reprise.md
             ${{ runner.temp }}/refus.md
+            ${{ runner.temp }}/guard/*.json
           if-no-files-found: warn
 
   windows-memory:
@@ -190,7 +213,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: contextforge-1.0.0-rc.3
+          name: contextforge-1.0.0-rc.4
           path: portable
       - name: Test the packaged CLI in separate Windows processes
         run: python -X utf8 scripts/memory-contract.py portable/memoire.cjs

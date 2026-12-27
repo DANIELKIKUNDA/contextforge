@@ -20,13 +20,13 @@ import { createCompositionRoot } from './composition-root.js';
 
 /**
  * Appelé par VS Code lors de l'activation de l'extension.
- * Enregistre les sept commandes et construit le graphe de dépendances.
+ * Enregistre les huit commandes et construit le graphe de dépendances.
  */
 export async function activate(context: ExtensionContext): Promise<void> {
   try {
     const root = await createCompositionRoot(context);
 
-    // Enregistrement des sept commandes obligatoires
+    // Enregistrement des huit commandes obligatoires
     registerGenerateContextPackCommand(root.wizard);
     registerPreviewContextPackCommand(root.preparePreview);
     registerValidateConfigurationCommand(root.configurationPort);

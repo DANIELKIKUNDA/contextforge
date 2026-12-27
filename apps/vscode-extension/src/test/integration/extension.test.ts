@@ -55,11 +55,12 @@ describe('Extension VS Code — Intégration', () => {
     expect(allCommands).to.include('contextForge.openLastContextPack');
   });
 
-  it('enregistre les trois commandes de mémoire', async () => {
+  it('enregistre les quatre commandes de mémoire', async () => {
     const available = await vscode.commands.getCommands(true);
     expect(available).to.include('contextForge.saveMemory');
     expect(available).to.include('contextForge.resumeMemory');
     expect(available).to.include('contextForge.memoryHistory');
+    expect(available).to.include('contextForge.guardMemory');
   });
 
   it("validateConfiguration s'exécute sans erreur", async () => {

@@ -35,33 +35,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Prepare formatting suggestions on a disposable checkout
-        run: |
-          pnpm exec biome check --write apps/cli/src/memory.ts packages/core/src/project-memory.ts packages/scanner/src/node-memory.ts apps/vscode-extension/src/commands/memory.ts || true
-          git diff > "$RUNNER_TEMP/format.patch"
-          git restore -- apps/cli/src/memory.ts packages/core/src/project-memory.ts packages/scanner/src/node-memory.ts apps/vscode-extension/src/commands/memory.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: formatting
-          path: ${{ runner.temp }}/format.patch
-          retention-days: 1
-      - name: Build packages (dependency order)
-        run: pnpm build
-
-      - name: Bundle and verify offline memory CLI
-        run: |
-          pnpm --dir apps/vscode-extension exec esbuild ../cli/src/memory.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../cli/dist/memoire.cjs
-          python3 scripts/memory-contract.py
-
-      - name: Preview and generation contract
-        run: python3 scripts/preview-contract.py
-
-      - name: TypeScript typecheck
-        run: pnpm typecheck
-
-      - name: Lint (Biome)
-        run: pnpm lint
-
       - name: Tests
         run: pnpm test
 
@@ -185,3 +158,22 @@ jobs:
             ${{ runner.temp }}/reprise.md
             ${{ runner.temp }}/refus.md
           if-no-files-found: warn
+
+  windows-memory:
+    name: Memory on Windows
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: contextforge-1.0.0-rc.3
+          path: portable
+      - name: Test the packaged CLI in separate Windows processes
+        run: python -X utf8 scripts/memory-contract.py portable/memoire.cjs

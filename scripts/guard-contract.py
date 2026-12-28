@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check('00-sans-memoire','unverified',14)
     save()
     good=check('01-reprise','pass',0)
-    assert good['checked']>200 and len(good['approvedDecisions'])==6
+    assert good['checked']>200 and len(good['approvedDecisions'])==7
     proof=good['fingerprint']
     assert check('02-autre-session','pass',0,'--expect',proof)['fingerprint']==proof
     # Test a real user-facing behavior of the freshly built bundle against this clone.

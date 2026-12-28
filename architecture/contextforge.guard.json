@@ -9,6 +9,7 @@
     "docs/decisions/adr-001-correct-packing-port-data-flow.md": "10a3e811ea4b68f42e5873f106044523b30d39e1f0151d1f740cb125f9e2e959",
     "docs/decisions/adr-002-context-pack-writer-payload.md": "be16dcc755f93e1438b7a8ee60b706e995682561644e04a5ef69d89981c1e03f",
     "docs/decisions/adr-003-preview-evidence.md": "da34a5e0dd0ac8dca8caac95850f2620d5d9826d1d1af83d6fa31c8fb92a7536",
-    "docs/decisions/adr-006-mission.md": "36a1d4e60b2104698538f939e5728a2086c7b49bc523f10b0efc00116465c8b8"
+    "docs/decisions/adr-006-mission.md": "36a1d4e60b2104698538f939e5728a2086c7b49bc523f10b0efc00116465c8b8",
+    "docs/decisions/adr-007-dette-et-reserves.md": "6358312efc049eb109e36fa7f3760c108ae8cbc267f45596e0aa0d2c7f45b6b3"
   }
 }

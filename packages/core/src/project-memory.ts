@@ -130,19 +130,12 @@ function describe(e: Entry, number: number) {
   ];
 }
 
-// Une réserve reste ouverte tant qu'une étape suivante n'écrit pas « Réserve N levée ».
-function openReserves(entries: Entry[]) {
+// Le lanceur rapproche ces réserves des preuves vérifiées hors du journal.
+export function openReserves(entries: Pick<Entry, 'blocker'>[]) {
   return entries.flatMap((e, i) => {
     const text = e.blocker.trim();
     if (!text || /^(aucune?|n[ée]ant|non|rien|-)[\s.]*$/i.test(text)) return [];
-    const lifted = entries
-      .slice(i + 1)
-      .some((later) =>
-        [...`${later.decision} ${later.done}`.matchAll(/réserve\s+(\d+)\s+levée/giu)].some(
-          (m) => Number(m[1]) === i + 1,
-        ),
-      );
-    return lifted ? [] : [{ step: i + 1, text }];
+    return [{ step: i + 1, text }];
   });
 }
 
@@ -189,11 +182,11 @@ export async function resumeMemory(port: MemoryPort, history = false) {
       : 'Aucun écart détecté dans les fichiers suivis. La conformité reste à vérifier.',
     '',
     ...describe(last, entries.length),
-    `## Réserves encore ouvertes · ${reserves.length}`,
+    `## Réserves à vérifier dans le lanceur · ${reserves.length}`,
     '',
     ...reserves.slice(-20).map((r) => quote(`Étape ${r.step} · ${r.text}`)),
     ...(reserves.length
-      ? ['Pour en lever une, enregistrer une étape contenant « Réserve N levée » et la raison.']
+      ? ['Une note seule ne lève aucune réserve. Consulter les preuves dans le lanceur.']
       : ['Aucune.']),
     '',
     '## Décisions antérieures à confronter aux documents actuels',

@@ -5,7 +5,7 @@ permissions:
 
 on:
   push:
-    branches: [main, feat/phase-10-vscode-extension, feat/phase-11-release, feat/architecture-evidence-v1]
+    branches: [main, feat/phase-10-vscode-extension, feat/phase-11-release, feat/architecture-evidence-v1, qualification/v1-rc7]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -133,7 +133,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: DANIELKIKUNDA/DevDoctor
-          ref: 0c87cb877bc39240f783290f4ab0568be47e33f9
+          ref: 4e4f2672f0f9091e27c0949506fc02b7f132c0aa
           path: doctor
           persist-credentials: false
       - uses: actions/setup-go@v5
@@ -203,7 +203,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: DANIELKIKUNDA/DevDoctor
-          ref: 0c87cb877bc39240f783290f4ab0568be47e33f9
+          ref: 4e4f2672f0f9091e27c0949506fc02b7f132c0aa
           path: doctor
           persist-credentials: false
       - uses: actions/setup-go@v5

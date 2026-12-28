@@ -138,6 +138,17 @@ function findings(items: Finding[]) {
   });
 }
 
+export function refusedDebt(inherited: Finding[], p: Pick<Policy, 'dette'>) {
+  // Un fichier qui dépasse son plafond redevient bloquant en entier.
+  const count = new Map<string, number>();
+  const debt = (f: Finding) => `${f.code} ${f.file}`;
+  for (const f of inherited) count.set(debt(f), (count.get(debt(f)) ?? 0) + 1);
+  return inherited.filter((f) => {
+    const limit = p.dette && Object.hasOwn(p.dette, debt(f)) ? (p.dette[debt(f)] ?? 0) : 0;
+    return (count.get(debt(f)) ?? 0) > limit;
+  });
+}
+
 function evidence(
   output: { exit: number; stdout: string },
   p: Policy,
@@ -192,14 +203,7 @@ function evidence(
   const added = findings(r.new);
   const inherited = findings(r.existing);
   const resolved = findings(r.resolved);
-  // Un fichier qui dépasse son plafond redevient bloquant en entier.
-  const count = new Map<string, number>();
-  const debt = (f: Finding) => `${f.code} ${f.file}`;
-  for (const f of inherited) count.set(debt(f), (count.get(debt(f)) ?? 0) + 1);
-  const refused = inherited.filter((f) => {
-    const limit = p.dette && Object.hasOwn(p.dette, debt(f)) ? (p.dette[debt(f)] ?? 0) : 0;
-    return (count.get(debt(f)) ?? 0) > limit;
-  });
+  const refused = refusedDebt(inherited, p);
   const codes = (r.advisories ?? []).map((a) => a.code);
   requireState(
     codes.every((code) => typeof code === 'string' && codePattern.test(code)) &&

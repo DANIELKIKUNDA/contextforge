@@ -8,10 +8,10 @@ Un projet ancien possède déjà des écarts d'architecture. Les refuser tous em
 
 Le profil de confiance accepte un champ facultatif `dette` : une clé « CODE fichier » et un nombre maximal. Sans ce champ, tout écart hérité bloque, comme avant. Un écart nouveau bloque toujours. Un fichier qui dépasse son plafond bloque en entier. Le profil fait partie du contrat signé par le responsable.
 
-Une réserve reste affichée à chaque reprise tant qu'une étape suivante n'écrit pas « Réserve N levée ».
+Le cœur restitue toutes les réserves, y compris après une déclaration de levée. Le lanceur peut les rapprocher d’une preuve signée par le responsable et reliée à une exigence testée sur l’état courant.
 
 La seconde analyse DevDoctor d'une même mission est remplacée par la comparaison de l'empreinte des sources, des règles, de l'outil et de la révision. Une modification pendant les tests est toujours refusée.
 
 ## Limites
 
-La levée d'une réserve est une note déclarée, pas une preuve. Le programme compte les écarts, il ne juge pas s'ils sont acceptables.
+Les tests démontrent seulement les cas inscrits au contrat. La décision de rattacher une réserve à une exigence appartient au responsable. Le programme compte les écarts, il ne juge pas s'ils sont acceptables.

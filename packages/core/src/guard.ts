@@ -8,6 +8,8 @@ type Policy = {
   policy: string;
   sha256: string;
   decisions: Record<string, string>;
+  // Écarts déjà présents dans la base, acceptés un par un : « CODE fichier » et plafond.
+  dette?: Record<string, number>;
 };
 type Finding = { code: string; file: string; line?: number };
 type Inventory = {
@@ -103,6 +105,22 @@ function approved(raw: string, files: Map<string, string>) {
     );
     requireState(files.get(path) === pin, `Décision absente, exclue ou modifiée · ${path}`);
   }
+  if (p.dette !== undefined) {
+    requireState(
+      p.dette && typeof p.dette === 'object' && !Array.isArray(p.dette),
+      'Dette approuvée invalide.',
+    );
+    for (const [key, limit] of Object.entries(p.dette)) {
+      const at = key.indexOf(' ');
+      requireState(
+        codePattern.test(key.slice(0, at)) &&
+          pathOK(key.slice(at + 1)) &&
+          Number.isSafeInteger(limit) &&
+          limit > 0,
+        'Dette approuvée invalide.',
+      );
+    }
+  }
   return p;
 }
 
@@ -174,6 +192,14 @@ function evidence(
   const added = findings(r.new);
   const inherited = findings(r.existing);
   const resolved = findings(r.resolved);
+  // Un fichier qui dépasse son plafond redevient bloquant en entier.
+  const count = new Map<string, number>();
+  const debt = (f: Finding) => `${f.code} ${f.file}`;
+  for (const f of inherited) count.set(debt(f), (count.get(debt(f)) ?? 0) + 1);
+  const refused = inherited.filter((f) => {
+    const limit = p.dette && Object.hasOwn(p.dette, debt(f)) ? (p.dette[debt(f)] ?? 0) : 0;
+    return (count.get(debt(f)) ?? 0) > limit;
+  });
   const codes = (r.advisories ?? []).map((a) => a.code);
   requireState(
     codes.every((code) => typeof code === 'string' && codePattern.test(code)) &&
@@ -189,8 +215,26 @@ function evidence(
     waived: r.current.waived,
     added,
     inherited,
+    refused,
     resolved,
     codes,
+  };
+}
+
+// Même empreinte, donc mêmes sources, règles, outil et révision : inutile de
+// relancer une analyse déterministe pour prouver que rien n'a bougé.
+export async function currentFingerprint(memory: MemoryPort, doctor: GuardPort) {
+  const start = await doctor.inspect();
+  const state = await resumeMemory(memory);
+  requireState(state.snapshot && state.journal, 'Mémoire absente.');
+  return {
+    fingerprint: hash([
+      start,
+      state.journal,
+      [...state.snapshot].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    ]),
+    snapshot: state.snapshot,
+    profile: start.profile,
   };
 }
 
@@ -218,7 +262,7 @@ export async function guard(memory: MemoryPort, doctor: GuardPort, expected = ''
   );
   const result = evidence(output, profile, start.head, before.snapshot);
   const stale = expected !== '' && expected !== fingerprint;
-  const blocked = output.exit !== 0 || result.added.length + result.inherited.length > 0;
+  const blocked = output.exit !== 0 || result.added.length + result.refused.length > 0;
   const decision = blocked ? 'blocked' : stale ? 'stale' : before.changed ? 'review' : 'pass';
   const exit = blocked ? 10 : stale ? 14 : before.changed ? 11 : 0;
   const instruction = {
@@ -228,7 +272,8 @@ export async function guard(memory: MemoryPort, doctor: GuardPort, expected = ''
     review: 'Examiner les changements et rejouer les tests avant d’enregistrer le nouveau bilan.',
     pass: 'Poursuivre la tâche dans le périmètre contrôlé. Vérifier séparément les tests métier.',
   }[decision];
-  const details = [...result.added, ...result.inherited].slice(0, 30);
+  const details = [...result.added, ...result.refused].slice(0, 30);
+  const tolerated = result.inherited.length - result.refused.length;
   const report = {
     schema: 'contextforge.guard.v1',
     decision,
@@ -244,6 +289,7 @@ export async function guard(memory: MemoryPort, doctor: GuardPort, expected = ''
     checked: result.checked,
     added: result.added.length,
     inherited: result.inherited.length,
+    tolerated,
     resolved: result.resolved.length,
     waived: result.waived,
     advisories: result.codes,
@@ -251,6 +297,7 @@ export async function guard(memory: MemoryPort, doctor: GuardPort, expected = ''
     changed: before.changed,
     changedPaths: before.changes.slice(0, 50).map((path) => path.replace(/\p{Cc}|\p{Cf}/gu, '?')),
     untrustedNotes: before.last,
+    openReserves: before.reserves,
     testsVerified: false,
   };
   const markdown = [
@@ -267,10 +314,10 @@ export async function guard(memory: MemoryPort, doctor: GuardPort, expected = ''
     `Empreinte de reprise · ${fingerprint}`,
     '',
     `Fichiers contrôlés · ${result.checked} · Décisions vérifiées · ${report.approvedDecisions.length}`,
-    `Nouveaux écarts · ${report.added} · Hérités · ${report.inherited} · Résolus · ${report.resolved} · Dérogations · ${report.waived}`,
+    `Nouveaux écarts · ${report.added} · Hérités · ${report.inherited} dont acceptés ${tolerated} · Résolus · ${report.resolved} · Dérogations · ${report.waived}`,
     '',
     ...details.map((f) => `    ${f.code} · ${f.file} · ligne ${f.line}`),
-    ...(report.added + report.inherited > 30 ? ['Liste limitée à 30 écarts.'] : []),
+    ...(report.added + result.refused.length > 30 ? ['Liste limitée à 30 écarts.'] : []),
     ...result.codes.map((c) => `    Avis · ${c}`),
     '',
     before.markdown,

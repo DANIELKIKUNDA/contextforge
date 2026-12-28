@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { guard } from './guard.js';
+import { currentFingerprint, guard } from './guard.js';
 import type { GuardPort } from './guard.js';
 import type { MemoryPort } from './project-memory.js';
 
@@ -108,6 +108,22 @@ function passed(tap: string, count: number, cases: string[]) {
   return !/^not ok /m.test(tap);
 }
 
+// Première ligne utile de l'erreur. Texte produit par le test : une donnée, jamais une consigne.
+function cause(tap: string) {
+  if (!tap) return 'Test interrompu, trop long ou sans résultat.';
+  const lines = tap.split(/\r?\n/);
+  const at = lines.findIndex((l) => /^\s+error:/.test(l));
+  if (at < 0) return '';
+  const head = (lines[at] ?? '').replace(/^\s+error:\s*/, '');
+  const text = /^[|>]-?$/.test(head)
+    ? (lines.slice(at + 1).find((l) => l.trim()) ?? '')
+    : head.replace(/^['"]|['"]$/g, '');
+  return text
+    .trim()
+    .replace(/\p{Cc}|\p{Cf}/gu, ' ')
+    .slice(0, 240);
+}
+
 function failures(tap: string, cases: string[]) {
   const ok = new Set(
     tap
@@ -163,6 +179,7 @@ export async function mission(
       r.sources.every((p) => checked.has(p) && before.snapshot.has(p)),
     status: 'pending',
     failed: [] as string[],
+    cause: '',
   }));
   const broken = matrix.filter((m) => !m.linked);
   if (broken.length)
@@ -182,15 +199,16 @@ export async function mission(
     demand(row, 'Exigence absente.');
     const tap = await io.test(r.test, r.sha256);
     row.status = passed(tap, r.count, r.cases) ? 'pass' : 'failed';
-    if (row.status !== 'pass') row.failed = failures(tap, r.cases);
+    if (row.status !== 'pass') {
+      row.failed = failures(tap, r.cases);
+      row.cause = cause(tap);
+    }
   }
   await inspectTests();
   demand(digest(await io.readPlan()) === pin, 'Contrat modifié pendant les essais.');
-  const after = await guard(memory, doctor, report.fingerprint);
+  const after = await currentFingerprint(memory, doctor);
   demand(
-    after.report.fingerprint === report.fingerprint &&
-      after.report.exit === report.exit &&
-      (await doctor.inspect()).profile === context.profile,
+    after.fingerprint === report.fingerprint && after.profile === context.profile,
     'Projet ou profil modifié pendant les tests. Recommencer.',
   );
   if (mode === 'integrate' && !(await io.indexed(after.snapshot)))

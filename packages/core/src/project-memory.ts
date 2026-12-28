@@ -130,6 +130,22 @@ function describe(e: Entry, number: number) {
   ];
 }
 
+// Une réserve reste ouverte tant qu'une étape suivante n'écrit pas « Réserve N levée ».
+function openReserves(entries: Entry[]) {
+  return entries.flatMap((e, i) => {
+    const text = e.blocker.trim();
+    if (!text || /^(aucune?|n[ée]ant|non|rien|-)[\s.]*$/i.test(text)) return [];
+    const lifted = entries
+      .slice(i + 1)
+      .some((later) =>
+        [...`${later.decision} ${later.done}`.matchAll(/réserve\s+(\d+)\s+levée/giu)].some(
+          (m) => Number(m[1]) === i + 1,
+        ),
+      );
+    return lifted ? [] : [{ step: i + 1, text }];
+  });
+}
+
 export async function resumeMemory(port: MemoryPort, history = false) {
   const raw = await port.read();
   if (raw === undefined) throw new Error('Aucune étape enregistrée dans ce projet.');
@@ -147,6 +163,7 @@ export async function resumeMemory(port: MemoryPort, history = false) {
     entries.forEach((e, i) => lines.push(...describe(e, i + 1)));
     return { changed: null, markdown: lines.join('\n') };
   }
+  const reserves = openReserves(entries);
   const old = new Map(files);
   const current = new Map(await port.snapshot());
   const all = [...new Set([...old.keys(), ...current.keys()])].sort();
@@ -172,6 +189,13 @@ export async function resumeMemory(port: MemoryPort, history = false) {
       : 'Aucun écart détecté dans les fichiers suivis. La conformité reste à vérifier.',
     '',
     ...describe(last, entries.length),
+    `## Réserves encore ouvertes · ${reserves.length}`,
+    '',
+    ...reserves.slice(-20).map((r) => quote(`Étape ${r.step} · ${r.text}`)),
+    ...(reserves.length
+      ? ['Pour en lever une, enregistrer une étape contenant « Réserve N levée » et la raison.']
+      : ['Aucune.']),
+    '',
     '## Décisions antérieures à confronter aux documents actuels',
     '',
   );
@@ -208,5 +232,6 @@ export async function resumeMemory(port: MemoryPort, history = false) {
     journal: digest(raw),
     changes: changed,
     last,
+    reserves,
   };
 }

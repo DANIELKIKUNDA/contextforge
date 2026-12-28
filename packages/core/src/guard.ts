@@ -18,6 +18,10 @@ type Inventory = {
   unsupported_files: number;
   limited_files: number;
   rejected_files: number;
+  unclassified_paths?: unknown;
+  unsupported_paths?: unknown;
+  limited_paths?: unknown;
+  rejected_paths?: unknown;
 };
 type Result = {
   schema_version: number;
@@ -137,6 +141,16 @@ function evidence(
     'Contrôle DevDoctor non vérifiable. Vérifier la base Git, le moteur et les fournisseurs d’analyse.',
   );
   const inv = r.current?.inventory;
+  // Nommer les fichiers en cause. Les chemins viennent du projet et restent des données.
+  const outside = [
+    inv?.unclassified_paths,
+    inv?.unsupported_paths,
+    inv?.limited_paths,
+    inv?.rejected_paths,
+  ]
+    .flatMap((list) => (Array.isArray(list) ? list : []))
+    .filter((path): path is string => typeof path === 'string')
+    .map((path) => path.replace(/\p{Cc}|\p{Cf}/gu, '?').slice(0, 200));
   requireState(
     inv?.scope_status === 'complete' &&
       data.coverage_status === 'complete' &&
@@ -147,7 +161,11 @@ function evidence(
       [inv.unclassified_files, inv.rejected_files, inv.limited_files, inv.unsupported_files].every(
         (n) => n === 0,
       ),
-    'Couverture DevDoctor incomplète. Vérifier les groupes et les exclusions.',
+    `Couverture DevDoctor incomplète. Vérifier les groupes et les exclusions.${
+      outside.length
+        ? ` Hors des règles · ${outside.slice(0, 5).join(', ')}${outside.length > 5 ? ` et ${outside.length - 5} autres` : ''}`
+        : ''
+    }`,
   );
   requireState(
     inv.checked_paths.every((path) => files.has(path)),

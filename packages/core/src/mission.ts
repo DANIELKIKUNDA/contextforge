@@ -108,6 +108,16 @@ function passed(tap: string, count: number, cases: string[]) {
   return !/^not ok /m.test(tap);
 }
 
+function failures(tap: string, cases: string[]) {
+  const ok = new Set(
+    tap
+      .split(/\r?\n/)
+      .filter((line) => /^ok \d+ - /.test(line))
+      .map((line) => line.replace(/^ok \d+ - /, '')),
+  );
+  return cases.filter((name) => !ok.has(name));
+}
+
 export async function mission(
   memory: MemoryPort,
   doctor: GuardPort,
@@ -152,6 +162,7 @@ export async function mission(
       report.approvedDecisions.includes(r.decision) &&
       r.sources.every((p) => checked.has(p) && before.snapshot.has(p)),
     status: 'pending',
+    failed: [] as string[],
   }));
   const broken = matrix.filter((m) => !m.linked);
   if (broken.length)
@@ -171,6 +182,7 @@ export async function mission(
     demand(row, 'Exigence absente.');
     const tap = await io.test(r.test, r.sha256);
     row.status = passed(tap, r.count, r.cases) ? 'pass' : 'failed';
+    if (row.status !== 'pass') row.failed = failures(tap, r.cases);
   }
   await inspectTests();
   demand(digest(await io.readPlan()) === pin, 'Contrat modifié pendant les essais.');

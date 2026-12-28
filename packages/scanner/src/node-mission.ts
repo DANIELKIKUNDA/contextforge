@@ -7,6 +7,13 @@ import { promisify } from 'node:util';
 import type { MissionPort } from '@contextforge/core';
 
 const run = promisify(execFile);
+// Le code contrôlé partage le processus du test. Figer les assertions et node:test
+// avant son chargement empêche de les neutraliser. Barrière partielle, voir la documentation.
+const seal = `data:text/javascript;base64,${Buffer.from(
+  "import{createRequire}from'node:module';const r=createRequire(process.execPath);" +
+    "for(const m of['node:assert','node:assert/strict','node:test']){const v=r(m);" +
+    'for(const x of[v,v.strict])if(x)Object.freeze(x);}',
+).toString('base64')}`;
 function environment() {
   const env: NodeJS.ProcessEnv = {};
   for (const key of [
@@ -73,15 +80,48 @@ export class NodeMission implements MissionPort {
     try {
       const { stdout } = await run(process.execPath, ['--test', '--test-reporter=tap', file], {
         cwd: dirname(file),
-        env: { ...environment(), CF_PROJECT: this.root, CF_CLI: process.argv[1] },
+        env: {
+          ...environment(),
+          CF_PROJECT: this.root,
+          CF_CLI: process.argv[1],
+          NODE_OPTIONS: `--import=${seal}`,
+        },
         timeout: 60000,
         windowsHide: true,
         maxBuffer: 1048576,
       });
       return stdout;
-    } catch {
-      return '';
+    } catch (error) {
+      // Un échec de test garde sa sortie : elle nomme les cas en échec. Une interruption, non.
+      const failure = error as { code?: unknown; stdout?: unknown };
+      return failure.code === 1 && typeof failure.stdout === 'string' ? failure.stdout : '';
     }
+  }
+
+  // Empreinte Git après les filtres du dépôt (fins de ligne), comme le ferait « git add ».
+  private async filtered(paths: string[]) {
+    const hashes: string[] = [];
+    let batch: string[] = [];
+    let size = 0;
+    const flush = async () => {
+      if (!batch.length) return;
+      const { stdout } = await run('git', ['-C', this.root, 'hash-object', '--', ...batch], {
+        env: environment(),
+        maxBuffer: 8388608,
+        timeout: 60000,
+        windowsHide: true,
+      });
+      hashes.push(...stdout.trim().split(/\r?\n/));
+      batch = [];
+      size = 0;
+    };
+    for (const path of paths) {
+      if (size + path.length > 16000) await flush();
+      batch.push(path);
+      size += path.length + 3;
+    }
+    await flush();
+    return hashes;
   }
 
   async indexed(files: Map<string, string>) {
@@ -107,6 +147,7 @@ export class NodeMission implements MissionPort {
       (await git(['ls-files', '--others', '--exclude-standard', '-z'])).length
     )
       return false;
+    const converted: string[] = [];
     for (const [rel, sha] of files) {
       const file = join(this.root, rel);
       const info = await lstat(file);
@@ -117,8 +158,12 @@ export class NodeMission implements MissionPort {
         blob.update(chunk);
         content.update(chunk);
       }
-      if (blob.digest('hex') !== index.get(rel) || content.digest('hex') !== sha) return false;
+      if (content.digest('hex') !== sha) return false;
+      if (blob.digest('hex') !== index.get(rel)) converted.push(rel);
     }
+    const hashes = await this.filtered(converted);
+    if (hashes.length !== converted.length) return false;
+    if (converted.some((rel, i) => hashes[i] !== index.get(rel))) return false;
     return entries === (await git(['ls-files', '--stage', '-z']));
   }
 }
